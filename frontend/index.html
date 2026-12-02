@@ -2043,7 +2043,7 @@ if(document.getElementById(String.fromCharCode(115,101,99,65,76,97,98,101,108)))
                 .replace(/4ac/g, "4 a c")
                 .replace(/->|→/g, " yields ")
                 .replace(/⇌/g, " is in equilibrium with ")
-                .replace(/[\$\*#_`]/g, " ")
+                .replace(/[\$\*#_\x60]/g, " ")
                 .replace(/\s+/g, " ")
                 .trim();
         }
