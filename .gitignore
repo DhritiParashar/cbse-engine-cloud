@@ -7,3 +7,7 @@ __pycache__/
 *.bak
 *backup*
 .env
+*.log
+_uvicorn_*
+*.db
+*.sqlite*
