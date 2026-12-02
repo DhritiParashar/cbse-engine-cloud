@@ -11,3 +11,6 @@ __pycache__/
 _uvicorn_*
 *.db
 *.sqlite*
+_uvicorn_*.log
+*.sqlite3
+.venv/
