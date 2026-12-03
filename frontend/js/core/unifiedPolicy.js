@@ -924,3 +924,75 @@
     }
   }, 250);
 })();
+
+// --- INTERCEPT LEGACY UPGRADE MODAL BUTTONS ("Activate" & "Verify" UTR) ---
+document.addEventListener("click", async function (e) {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const label = (btn.textContent || "").trim();
+  const modal = btn.closest("#upgradeModal, #upgradeModalDialog, [id*='upgrade'], .fixed");
+  if (!modal || !modal.textContent.includes("Upgrade Plan")) return;
+
+  if (label === "Activate") {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const inp = modal.querySelector("input[placeholder*='GOAL'], input[type='text']");
+    const code = (inp ? inp.value : "GOALPRO").trim().toUpperCase();
+    btn.disabled = true;
+    btn.textContent = "Activating...";
+    try {
+      const tk = localStorage.getItem("goalisb_cbse_token") || localStorage.getItem("cbse_token") || "";
+      const res = await fetch("/api/auth/upgrade/voucher", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${tk}` },
+        body: JSON.stringify({ code })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.detail || "Invalid voucher code.");
+        btn.disabled = false;
+        btn.textContent = "Activate";
+        return;
+      }
+      if (data.access_token) localStorage.setItem("goalisb_cbse_token", data.access_token);
+      if (data.user) localStorage.setItem("goalisb_cbse_user", JSON.stringify(data.user));
+      alert(data.message || "PRO Plan Activated!");
+      location.reload();
+    } catch (err) {
+      alert("Activation error: " + err.message);
+      btn.disabled = false;
+      btn.textContent = "Activate";
+    }
+  } else if (label === "Verify") {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const inputs = Array.from(modal.querySelectorAll("input"));
+    const utrInp = inputs.find(i => (i.placeholder || "").toLowerCase().includes("utr")) || inputs[inputs.length - 1];
+    const utr = (utrInp ? utrInp.value : "").trim();
+    btn.disabled = true;
+    btn.textContent = "Verifying...";
+    try {
+      const tk = localStorage.getItem("goalisb_cbse_token") || localStorage.getItem("cbse_token") || "";
+      const res = await fetch("/api/auth/upgrade/upi", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${tk}` },
+        body: JSON.stringify({ utr })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.detail || "Invalid UTR reference.");
+        btn.disabled = false;
+        btn.textContent = "Verify";
+        return;
+      }
+      if (data.access_token) localStorage.setItem("goalisb_cbse_token", data.access_token);
+      if (data.user) localStorage.setItem("goalisb_cbse_user", JSON.stringify(data.user));
+      alert(data.message || "PRO Plan Activated!");
+      location.reload();
+    } catch (err) {
+      alert("Verification error: " + err.message);
+      btn.disabled = false;
+      btn.textContent = "Verify";
+    }
+  }
+}, true);

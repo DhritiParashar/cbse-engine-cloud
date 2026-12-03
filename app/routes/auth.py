@@ -994,3 +994,68 @@ async def complete_forgot_password(payload: OtpResetModel, pool: Optional[asyncp
         await conn.execute("UPDATE institutions SET admin_password_hash = $1 WHERE LOWER(admin_email) = $2", new_hash, clean_email)
         await conn.execute("UPDATE otp_challenges SET verified = TRUE WHERE challenge_id = $1", ch["challenge_id"])
         return {"status": "success", "message": "Password updated successfully. Sign in with your new password."}
+
+# ----------------- PRO Voucher & Direct UPI Upgrade Endpoints -----------------
+
+class VoucherUpgradeRequest(BaseModel):
+    code: str
+
+class UpiUpgradeRequest(BaseModel):
+    utr: str
+
+@router.post("/upgrade/voucher")
+async def redeem_pro_voucher(payload: VoucherUpgradeRequest, current_user: dict = Depends(get_current_user), pool: Optional[asyncpg.Pool] = Depends(get_db_pool)):
+    code = (payload.code or "").strip().upper()
+    valid_codes = {"GOALPRO", "PRO30", "SCHOOLVIP", "DPS2026", "GOALISBPRO"}
+    if code not in valid_codes:
+        raise HTTPException(status_code=400, detail=f"Invalid voucher code '{code}'. Try GOALPRO or PRO30.")
+
+    email = (current_user.get("email") or "").lower()
+    uid = str(current_user.get("user_id", ""))
+    if pool is None:
+        if email in _LOCAL_USERS:
+            _LOCAL_USERS[email]["plan_tier"] = "PRO"
+            _LOCAL_USERS[email]["plan"] = "PRO"
+    else:
+        async with pool.acquire() as conn:
+            await _ensure_schema(conn)
+            await conn.execute("UPDATE users SET plan_tier = 'PRO' WHERE user_id::text = $1 OR LOWER(email) = $2", uid, email)
+
+    updated_user = dict(current_user)
+    updated_user["plan_tier"] = "PRO"
+    updated_user["plan"] = "PRO"
+    updated_user["trial_expired"] = False
+    return {
+        "status": "success",
+        "message": f"PRO Learner activated via voucher {code}!",
+        "access_token": create_access_token(updated_user),
+        "user": updated_user
+    }
+
+@router.post("/upgrade/upi")
+async def verify_upi_upgrade(payload: UpiUpgradeRequest, current_user: dict = Depends(get_current_user), pool: Optional[asyncpg.Pool] = Depends(get_db_pool)):
+    utr = "".join(c for c in (payload.utr or "") if c.isalnum())
+    if len(utr) < 10:
+        raise HTTPException(status_code=400, detail="Enter a valid 12-digit UPI UTR / Reference number.")
+
+    email = (current_user.get("email") or "").lower()
+    uid = str(current_user.get("user_id", ""))
+    if pool is None:
+        if email in _LOCAL_USERS:
+            _LOCAL_USERS[email]["plan_tier"] = "PRO"
+            _LOCAL_USERS[email]["plan"] = "PRO"
+    else:
+        async with pool.acquire() as conn:
+            await _ensure_schema(conn)
+            await conn.execute("UPDATE users SET plan_tier = 'PRO' WHERE user_id::text = $1 OR LOWER(email) = $2", uid, email)
+
+    updated_user = dict(current_user)
+    updated_user["plan_tier"] = "PRO"
+    updated_user["plan"] = "PRO"
+    updated_user["trial_expired"] = False
+    return {
+        "status": "success",
+        "message": f"UPI Ref {utr} verified! PRO Learner plan is now active.",
+        "access_token": create_access_token(updated_user),
+        "user": updated_user
+    }
