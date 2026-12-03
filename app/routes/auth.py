@@ -8,6 +8,33 @@ import jwt
 from datetime import datetime, timedelta
 from app.database import get_db_pool
 
+# --- Local Dev Fallback when Neon PostgreSQL pool is unavailable on 127.0.0.1 ---
+_LOCAL_DEV_USERS = {}
+
+def _build_local_fallback_session(email: str, full_name: str = None, inst_code: str = "DIRECT", student_class: int = 10, math_track: str = "Standard", pw_hash: str = None):
+    clean = email.strip().lower()
+    existing = _LOCAL_DEV_USERS.get(clean)
+    if existing:
+        return existing
+    tier = "Institutional" if (inst_code and inst_code.upper() not in ("", "DIRECT", "NONE")) else "Free"
+    user_obj = {
+        "user_id": f"local_{abs(hash(clean)) % 1000000}",
+        "institution_id": f"INST_{inst_code.upper()}" if tier == "Institutional" else None,
+        "institution_name": inst_code.upper() if tier == "Institutional" else "Direct Independent Learner",
+        "full_name": full_name or clean.split("@")[0].replace(".", " ").title(),
+        "email": clean,
+        "student_class": int(student_class or 10),
+        "math_track": math_track or "Standard",
+        "active_subjects": ["Mathematics", "Science", "Social Science", "Biology"],
+        "role": "student",
+        "plan_tier": tier,
+        "plan": tier
+    }
+    if pw_hash:
+        user_obj["_pw_hash"] = pw_hash
+    _LOCAL_DEV_USERS[clean] = user_obj
+    return user_obj
+
 router = APIRouter(prefix="/api/auth", tags=["Hierarchical Authentication"])
 
 SECRET_KEY = "CBSE_SECURE_INSTITUTION_KEY_2026"
