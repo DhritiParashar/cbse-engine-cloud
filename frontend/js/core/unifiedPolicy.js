@@ -1,7 +1,21 @@
-// GOALisB Unified Auth Gate, 7-Day Free Trial Countdown, 1-Full-Mock Quota & Institutional Cohort Console
+// GOALisB Executive Split-Screen Auth Dashboard, Dynamic OTP Channel (SMS/WhatsApp), 7-Day Trial Countdown & Institutional Console
 (function () {
   const TOKEN_KEY = "goalisb_cbse_token";
   const USER_KEY = "goalisb_cbse_user";
+  let _otpChannelInfo = { phone_channel: "SMS", display_label: "Email + SMS", whatsapp_enabled: false, sms_enabled: true };
+
+  fetch("/api/auth/otp-channels")
+    .then(r => r.json())
+    .then(d => {
+      if (d && d.phone_channel) {
+        _otpChannelInfo = d;
+        const lbl = document.getElementById("gPhoneChannelLabel");
+        const badge = document.getElementById("gOtpChannelBadge");
+        if (lbl) lbl.textContent = `Mobile Number (${d.phone_channel} OTP)`;
+        if (badge) badge.textContent = `Verified via ${d.display_label} OTP`;
+      }
+    })
+    .catch(() => {});
 
   function getStoredUser() {
     try { return JSON.parse(localStorage.getItem(USER_KEY) || "null"); } catch { return null; }
@@ -20,7 +34,6 @@
     enforceDoubtSolverPolicy(user);
   }
 
-  // 1. Open ALL chapters during the 7-day Free Trial (and PRO/Institutional)
   function unlockAllChaptersForTrial(user) {
     if (!user) return;
     if (window.store && window.store.permissions) {
@@ -39,7 +52,6 @@
     }
   }
 
-  // 2. Live 7-Day Countdown Badge in Top Header
   let _countdownTimer = null;
   function renderHeaderTrialCountdown(user) {
     let badge = document.getElementById("goalisbTrialCountdownBadge");
@@ -90,7 +102,6 @@
     _countdownTimer = setInterval(tick, 1000);
   }
 
-  // 3. Enforce Preset-Only Queries in AI Doubt Solver on FREE Tier
   function enforceDoubtSolverPolicy(user) {
     if (!user) return;
     const isFree = (user.plan_tier || "FREE").toUpperCase() === "FREE";
@@ -112,7 +123,7 @@
         banner.id = "freeDoubtPresetBanner";
         banner.className = "p-3.5 mb-3 rounded-xl bg-amber-950/60 border border-amber-600/40 text-xs text-amber-200 flex items-center justify-between gap-3";
         banner.innerHTML = `
-          <div><strong>7-Day Free Trial Doubt Solver:</strong> Use any of the pre-loaded Board Doubt Queries below. Custom free-text AI prompting unlocks on the <strong>PRO Plan</strong>.</div>
+          <div><strong>7-Day Free Trial Doubt Solver:</strong> Use any pre-loaded Board Doubt Query below. Custom live AI prompting unlocks on the <strong>PRO Plan</strong>.</div>
           <button type="button" onclick="window.openGoalisbUpgrade(false)" class="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-extrabold whitespace-nowrap cursor-pointer">Unlock Live AI →</button>
         `;
         ws5.prepend(banner);
@@ -124,7 +135,6 @@
     }
   }
 
-  // 4. Intercept Full Timed Mock Launch (Enforce 1 Full Mock + Linked Forecaster Quota)
   window.authorizeFullMockLaunch = async function (mockLabel) {
     const user = getStoredUser();
     if (!user) {
@@ -149,122 +159,183 @@
     return data.mock_serial_id;
   };
 
-  // 5. Mandatory Non-Dismissible Auth Gate (No Guest Login; Opens Immediately on Load & After Logout)
+  // Executive Split-Screen Auth & Onboarding Dashboard
   function openMandatoryAuthGate(defaultTab = "signin") {
-    // Remove any legacy duplicate modal from index.html
     document.querySelectorAll("#authModal, #authModalDialog, #goalisbMandatoryAuthGate").forEach(el => el.remove());
+
+    const phoneCh = _otpChannelInfo.phone_channel || "SMS";
+    const dispLabel = _otpChannelInfo.display_label || `Email + ${phoneCh}`;
 
     const gate = document.createElement("div");
     gate.id = "goalisbMandatoryAuthGate";
-    gate.className = "fixed inset-0 z-[9999] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto";
+    gate.className = "fixed inset-0 z-[9999] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4 md:p-8 overflow-y-auto";
     gate.innerHTML = `
-      <div class="w-full max-w-md bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 p-6 space-y-4">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white font-black flex items-center justify-center text-lg">√x</div>
-          <div>
-            <h2 class="text-base font-black text-slate-900">GOALisB CBSE Master Engine</h2>
-            <p class="text-xs text-slate-500">Classes 10 • 11 • 12 • Mandatory Student or Institution Sign-In</p>
+      <div class="w-full max-w-5xl bg-slate-900 rounded-3xl shadow-2xl border border-slate-800 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+
+        <!-- LEFT EXECUTIVE VALUE & PLAN SHOWCASE PANEL -->
+        <div class="lg:col-span-5 bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 p-7 md:p-8 text-white flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-800/80 space-y-6">
+          <div class="space-y-4">
+            <div class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-[11px] font-bold tracking-wide">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>GOALisB ACADEMIC ENGINE • 2026</span>
+            </div>
+
+            <div class="flex items-center gap-3.5 pt-1">
+              <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-500 text-white font-black flex items-center justify-center text-xl shadow-lg shadow-indigo-600/30">√x</div>
+              <div>
+                <h1 class="text-xl font-black tracking-tight text-white">CBSE Master Console</h1>
+                <p class="text-xs text-slate-400">Classes 10 • 11 • 12 Board &amp; Olympiad Suite</p>
+              </div>
+            </div>
+
+            <p class="text-xs text-slate-300 leading-relaxed pt-1">
+              First-principles NCERT study guides, step-by-step Board rubric evaluation, and predictive score analytics built for individual learners and school cohorts.
+            </p>
+          </div>
+
+          <!-- 3-Tier Access Summary Cards -->
+          <div class="space-y-2.5">
+            <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-indigo-500/30 space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-indigo-300">⏳ 7-Day Free Trial (Individual)</span>
+                <span id="gOtpChannelBadge" class="px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 font-mono text-[10px]">Verified via ${dispLabel} OTP</span>
+              </div>
+              <p class="text-[11px] text-slate-400 leading-snug">
+                100% of NCERT chapters unlocked in your selected class + <strong class="text-slate-200">1 Full Timed Mock</strong> with Linked Score Forecaster + Preset Doubt Bank.
+              </p>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-emerald-500/30 space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-emerald-300">👑 PRO &amp; Institutional Cohorts</span>
+                <span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 font-mono text-[10px]">50 / 100 / 200 Batch</span>
+              </div>
+              <p class="text-[11px] text-slate-400 leading-snug">
+                Unlimited Full Timed Mocks, Live Custom AI Doubt Solver, PYQ Vaults &amp; School Roster CSV Verification.
+              </p>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+            <span>Single-Class &amp; School-Verified Access</span>
+            <span class="font-mono text-indigo-400">v2.6 • Secure</span>
           </div>
         </div>
 
-        <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold">
-          <button type="button" id="gTabSignIn" class="py-2 rounded-lg bg-indigo-600 text-white cursor-pointer">Sign In</button>
-          <button type="button" id="gTabSignUp" class="py-2 rounded-lg text-slate-600 cursor-pointer">Student Sign Up</button>
-          <button type="button" id="gTabInst" class="py-2 rounded-lg text-slate-600 cursor-pointer">🏫 Institution</button>
-        </div>
+        <!-- RIGHT AUTH & ONBOARDING CONSOLE -->
+        <div class="lg:col-span-7 bg-white text-slate-900 p-7 md:p-8 flex flex-col justify-center space-y-5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 id="gPanelHeading" class="text-lg font-black text-slate-900">Sign In to Your Workspace</h2>
+              <p id="gPanelSub" class="text-xs text-slate-500">Enter your registered credentials or create a new 7-day trial account.</p>
+            </div>
+          </div>
 
-        <div id="gAuthAlert" class="hidden p-3 rounded-xl text-xs font-semibold border"></div>
+          <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold">
+            <button type="button" id="gTabSignIn" class="py-2 rounded-lg bg-indigo-600 text-white shadow-sm cursor-pointer transition">Sign In</button>
+            <button type="button" id="gTabSignUp" class="py-2 rounded-lg text-slate-600 hover:text-slate-900 cursor-pointer transition">Student Sign Up</button>
+            <button type="button" id="gTabInst" class="py-2 rounded-lg text-slate-600 hover:text-slate-900 cursor-pointer transition">🏫 Institution</button>
+          </div>
 
-        <!-- SIGN IN PANEL -->
-        <form id="gFormSignIn" class="space-y-3 text-xs">
-          <div>
-            <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Student Email</label>
-            <input type="email" id="gInEmail" required placeholder="student@example.com" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 outline-none focus:border-indigo-600">
-          </div>
-          <div>
-            <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Password</label>
-            <input type="password" id="gInPass" required placeholder="••••••••" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 outline-none focus:border-indigo-600">
-          </div>
-          <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm cursor-pointer">Sign In to Workspace →</button>
-        </form>
+          <div id="gAuthAlert" class="hidden p-3 rounded-xl text-xs font-semibold border"></div>
 
-        <!-- STUDENT SIGN UP PANEL (Single Class 10/11/12 + Email & Phone OTP -> 7-Day Trial) -->
-        <form id="gFormSignUp" class="hidden space-y-3 text-xs">
-          <div class="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-[11px] text-indigo-900">
-            <strong>7-Day Free Trial:</strong> Unlocks <strong>all chapters</strong> in your selected class + <strong>1 Full Timed Mock</strong> (+ Linked Forecaster). Verified via Email &amp; SMS/WhatsApp OTP.
-          </div>
-          <div class="grid grid-cols-2 gap-2.5">
+          <!-- SIGN IN PANEL -->
+          <form id="gFormSignIn" class="space-y-4 text-xs">
             <div>
-              <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Full Name</label>
-              <input type="text" id="gUpName" required placeholder="Rohan Kumar" class="w-full px-3 py-2 rounded-xl border border-slate-300 outline-none">
+              <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Registered Email Address</label>
+              <input type="email" id="gInEmail" required placeholder="student@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white outline-none focus:border-indigo-600 transition">
             </div>
             <div>
-              <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Phone (SMS/WhatsApp)</label>
-              <input type="tel" id="gUpPhone" required placeholder="+91 9876543210" class="w-full px-3 py-2 rounded-xl border border-slate-300 outline-none">
+              <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Password</label>
+              <input type="password" id="gInPass" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white outline-none focus:border-indigo-600 transition">
             </div>
-          </div>
-          <div>
-            <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Student Email</label>
-            <input type="email" id="gUpEmail" required placeholder="student@example.com" class="w-full px-3 py-2 rounded-xl border border-slate-300 outline-none">
-          </div>
-          <div class="grid grid-cols-3 gap-2">
-            <div>
-              <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Single Class</label>
-              <select id="gUpClass" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold text-emerald-700">
-                <option value="10">Class 10</option>
-                <option value="11">Class 11</option>
-                <option value="12">Class 12</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Stream / Track</label>
-              <select id="gUpTrack" class="w-full px-2.5 py-2 rounded-xl border border-slate-300">
-                <option value="Standard">Standard / PCM</option>
-                <option value="Science-PCB">Science (PCB)</option>
-                <option value="Commerce">Commerce</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">School Code</label>
-              <input type="text" id="gUpInst" value="DIRECT" placeholder="DIRECT or School Code" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-mono uppercase">
-            </div>
-          </div>
-          <div>
-            <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Create Password (min 6 chars)</label>
-            <input type="password" id="gUpPass" required minlength="6" placeholder="••••••••" class="w-full px-3 py-2 rounded-xl border border-slate-300 outline-none">
-          </div>
-          <div id="gOtpVerifyBox" class="hidden p-3 rounded-xl bg-emerald-50 border border-emerald-300 space-y-2">
-            <label class="block text-[10px] font-extrabold uppercase text-emerald-800">Enter 6-Digit Email / SMS OTP</label>
-            <input type="text" id="gUpOtpCode" maxlength="6" placeholder="123456" class="w-full px-3 py-2 rounded-xl border border-emerald-400 font-mono text-center text-base tracking-widest font-bold">
-          </div>
-          <button type="submit" id="gUpSubmitBtn" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm cursor-pointer">Send OTP &amp; Start 7-Day Free Trial →</button>
-        </form>
-
-        <!-- INSTITUTION CLUSTER PANEL (50 / 100 / 200 per class + CSV Verification Roster) -->
-        <div id="gFormInst" class="hidden space-y-3 text-xs">
-          <div class="flex gap-2 text-[11px] font-bold">
-            <button type="button" id="gInstSubLogin" class="flex-1 py-1.5 rounded-lg bg-slate-900 text-white cursor-pointer">Admin Sign In &amp; CSV</button>
-            <button type="button" id="gInstSubReg" class="flex-1 py-1.5 rounded-lg bg-slate-100 text-slate-700 cursor-pointer">New Institution Batch</button>
-          </div>
-          <form id="gInstLoginForm" class="space-y-2.5">
-            <input type="email" id="gInstInEmail" required placeholder="Principal / Admin Email" class="w-full px-3 py-2 rounded-xl border border-slate-300">
-            <input type="password" id="gInstInPass" required placeholder="Admin Password" class="w-full px-3 py-2 rounded-xl border border-slate-300">
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-extrabold cursor-pointer">Open Institution Roster &amp; CSV →</button>
+            <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm shadow-md shadow-indigo-600/20 cursor-pointer transition">Sign In to Master Engine →</button>
+            <p class="text-center text-[11px] text-slate-500 pt-1">
+              New student? <button type="button" id="gQuickSwitchSignUp" class="text-indigo-600 font-bold hover:underline cursor-pointer">Start your 7-Day Free Trial</button>
+            </p>
           </form>
-          <form id="gInstRegForm" class="hidden space-y-2.5">
-            <input type="text" id="gInstName" required placeholder="Institution Name (e.g., Delhi Public School)" class="w-full px-3 py-2 rounded-xl border border-slate-300">
-            <div class="grid grid-cols-2 gap-2">
-              <input type="text" id="gInstCode" required placeholder="Code (e.g., DPS-RKP)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono uppercase">
-              <select id="gInstBatch" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold">
-                <option value="50">50 Students / Class</option>
-                <option value="100">100 Students / Class</option>
-                <option value="200">200 Students / Class</option>
-              </select>
+
+          <!-- STUDENT SIGN UP PANEL -->
+          <form id="gFormSignUp" class="hidden space-y-3 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Student Full Name</label>
+                <input type="text" id="gUpName" required placeholder="Rohan Kumar" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white outline-none focus:border-indigo-600">
+              </div>
+              <div>
+                <label id="gPhoneChannelLabel" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Mobile Number (${phoneCh} OTP)</label>
+                <input type="tel" id="gUpPhone" required placeholder="+91 9876543210" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white outline-none focus:border-indigo-600">
+              </div>
             </div>
-            <input type="email" id="gInstEmail" required placeholder="Admin Official Email" class="w-full px-3 py-2 rounded-xl border border-slate-300">
-            <input type="password" id="gInstPass" required placeholder="Admin Password" class="w-full px-3 py-2 rounded-xl border border-slate-300">
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-extrabold cursor-pointer">Activate Institutional Batch Cluster →</button>
+            <div>
+              <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Student Email (Verification OTP)</label>
+              <input type="email" id="gUpEmail" required placeholder="student@example.com" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white outline-none focus:border-indigo-600">
+            </div>
+            <div class="grid grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Enrolled Class</label>
+                <select id="gUpClass" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-slate-50 font-bold text-indigo-700">
+                  <option value="10">Class 10</option>
+                  <option value="11">Class 11</option>
+                  <option value="12">Class 12</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Stream / Track</label>
+                <select id="gUpTrack" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-slate-50">
+                  <option value="Standard">Standard / PCM</option>
+                  <option value="Science-PCB">Science (PCB)</option>
+                  <option value="Commerce">Commerce</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">School Code</label>
+                <input type="text" id="gUpInst" value="DIRECT" placeholder="DIRECT or Code" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-slate-50 font-mono uppercase">
+              </div>
+            </div>
+            <div>
+              <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Create Password (Min 6 Characters)</label>
+              <input type="password" id="gUpPass" required minlength="6" placeholder="••••••••" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white outline-none focus:border-indigo-600">
+            </div>
+            <div id="gOtpVerifyBox" class="hidden p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 space-y-1.5">
+              <label class="block text-[10px] font-extrabold uppercase text-emerald-800">Enter 6-Digit Verification OTP (${dispLabel})</label>
+              <input type="text" id="gUpOtpCode" maxlength="6" placeholder="123456" class="w-full px-3 py-2 rounded-xl border border-emerald-400 bg-white font-mono text-center text-base tracking-widest font-bold">
+            </div>
+            <button type="submit" id="gUpSubmitBtn" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md shadow-emerald-600/20 cursor-pointer transition">Send ${phoneCh} / Email OTP &amp; Start Trial →</button>
           </form>
+
+          <!-- INSTITUTION CLUSTER PANEL -->
+          <div id="gFormInst" class="hidden space-y-3 text-xs">
+            <div class="flex gap-2 p-1 rounded-xl bg-slate-100 text-[11px] font-bold">
+              <button type="button" id="gInstSubLogin" class="flex-1 py-1.5 rounded-lg bg-slate-900 text-white cursor-pointer">School Admin Login &amp; CSV</button>
+              <button type="button" id="gInstSubReg" class="flex-1 py-1.5 rounded-lg text-slate-600 cursor-pointer">Register New School Batch</button>
+            </div>
+            <form id="gInstLoginForm" class="space-y-3">
+              <div>
+                <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Principal / Admin Email</label>
+                <input type="email" id="gInstInEmail" required placeholder="principal@school.edu.in" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50">
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Admin Password</label>
+                <input type="password" id="gInstInPass" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50">
+              </div>
+              <button type="submit" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm cursor-pointer">Open Institutional Roster &amp; CSV Export →</button>
+            </form>
+            <form id="gInstRegForm" class="hidden space-y-2.5">
+              <input type="text" id="gInstName" required placeholder="Institution Name (e.g., Delhi Public School, RKP)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50">
+              <div class="grid grid-cols-2 gap-2.5">
+                <input type="text" id="gInstCode" required placeholder="School Code (e.g., DPS-RKP)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-mono uppercase">
+                <select id="gInstBatch" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-slate-50 font-bold">
+                  <option value="50">50 Students / Class</option>
+                  <option value="100">100 Students / Class</option>
+                  <option value="200">200 Students / Class</option>
+                </select>
+              </div>
+              <input type="email" id="gInstEmail" required placeholder="Admin Official Email" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50">
+              <input type="password" id="gInstPass" required placeholder="Create Admin Password" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50">
+              <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm cursor-pointer">Activate Institutional Cluster →</button>
+            </form>
+          </div>
         </div>
       </div>
     `;
@@ -277,17 +348,25 @@
       alertBox.classList.remove("hidden");
     }
 
+    const headings = {
+      signin: ["Sign In to Your Workspace", "Enter your registered credentials or create a new 7-day trial account."],
+      signup: ["Create Your 7-Day Free Trial Account", "Enroll in Class 10, 11, or 12 with full chapter access & 1 Full Timed Mock."],
+      inst:   ["Institutional Cohort Portal", "Manage 50/100/200-seat school batches, verify subsidiary logins & export CSV rosters."]
+    };
+
     const tabs = { signin: ["gTabSignIn", "gFormSignIn"], signup: ["gTabSignUp", "gFormSignUp"], inst: ["gTabInst", "gFormInst"] };
     function switchTab(t) {
       alertBox.classList.add("hidden");
+      document.getElementById("gPanelHeading").textContent = headings[t][0];
+      document.getElementById("gPanelSub").textContent = headings[t][1];
       Object.entries(tabs).forEach(([k, [btnId, panelId]]) => {
         const b = document.getElementById(btnId);
         const p = document.getElementById(panelId);
         if (k === t) {
-          b.className = "py-2 rounded-lg bg-indigo-600 text-white cursor-pointer";
+          b.className = "py-2 rounded-lg bg-indigo-600 text-white shadow-sm cursor-pointer transition";
           p.classList.remove("hidden");
         } else {
-          b.className = "py-2 rounded-lg text-slate-600 cursor-pointer";
+          b.className = "py-2 rounded-lg text-slate-600 hover:text-slate-900 cursor-pointer transition";
           p.classList.add("hidden");
         }
       });
@@ -295,18 +374,22 @@
     document.getElementById("gTabSignIn").onclick = () => switchTab("signin");
     document.getElementById("gTabSignUp").onclick = () => switchTab("signup");
     document.getElementById("gTabInst").onclick = () => switchTab("inst");
+    document.getElementById("gQuickSwitchSignUp").onclick = () => switchTab("signup");
     switchTab(defaultTab);
 
     document.getElementById("gInstSubLogin").onclick = () => {
+      document.getElementById("gInstSubLogin").className = "flex-1 py-1.5 rounded-lg bg-slate-900 text-white cursor-pointer";
+      document.getElementById("gInstSubReg").className = "flex-1 py-1.5 rounded-lg text-slate-600 cursor-pointer";
       document.getElementById("gInstLoginForm").classList.remove("hidden");
       document.getElementById("gInstRegForm").classList.add("hidden");
     };
     document.getElementById("gInstSubReg").onclick = () => {
+      document.getElementById("gInstSubReg").className = "flex-1 py-1.5 rounded-lg bg-slate-900 text-white cursor-pointer";
+      document.getElementById("gInstSubLogin").className = "flex-1 py-1.5 rounded-lg text-slate-600 cursor-pointer";
       document.getElementById("gInstRegForm").classList.remove("hidden");
       document.getElementById("gInstLoginForm").classList.add("hidden");
     };
 
-    // Handle Student Sign In
     document.getElementById("gFormSignIn").onsubmit = async (e) => {
       e.preventDefault();
       try {
@@ -327,7 +410,6 @@
       }
     };
 
-    // Handle Student Sign Up (2-Step Dual OTP)
     let pendingChallengeId = null;
     document.getElementById("gFormSignUp").onsubmit = async (e) => {
       e.preventDefault();
@@ -370,7 +452,6 @@
       }
     };
 
-    // Handle Institution Batch Register & Admin Roster Modal
     document.getElementById("gInstRegForm").onsubmit = async (e) => {
       e.preventDefault();
       const res = await fetch("/api/auth/institution/register", {
@@ -405,7 +486,6 @@
     };
   }
 
-  // Institution Admin Roster + Subsidiary Student Tagging & CSV Download
   async function openInstitutionDashboard(instToken) {
     const res = await fetch("/api/auth/institution/roster", {
       headers: { "Authorization": `Bearer ${instToken}` }
@@ -417,7 +497,7 @@
     const c = data.class_counts || { 10: 0, 11: 0, 12: 0 };
 
     gate.innerHTML = `
-      <div class="w-full max-w-4xl bg-white text-slate-900 rounded-2xl shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="w-full max-w-4xl bg-white text-slate-900 rounded-3xl shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
           <div>
             <h2 class="text-lg font-black">${data.institution_name} (${data.institution_code})</h2>
@@ -466,7 +546,6 @@
     openInstitutionDashboard(instToken);
   };
 
-  // 6. Upgrade Wall (Mandatory if trial expired, dismissible otherwise)
   function openUpgradeWall(mandatory = false) {
     document.getElementById("goalisbUpgradeWall")?.remove();
     const wall = document.createElement("div");
@@ -517,7 +596,6 @@
   }
   window.openGoalisbUpgrade = openUpgradeWall;
 
-  // 7. Global Logout -> Clears Session & Immediately Opens Auth Gate with Sign In + Student Sign Up
   window.goalisbLogout = function () {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
@@ -526,7 +604,6 @@
     openMandatoryAuthGate("signin");
   };
 
-  // 8. Active Login Time Heartbeat (every 60s)
   setInterval(() => {
     const tk = getToken();
     if (!tk || document.hidden) return;
@@ -537,7 +614,6 @@
     }).catch(() => {});
   }, 60000);
 
-  // Initialize on Page Load
   document.addEventListener("DOMContentLoaded", () => {
     const user = getStoredUser();
     const token = getToken();

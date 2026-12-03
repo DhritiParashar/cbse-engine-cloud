@@ -277,6 +277,22 @@ async def _ensure_schema(conn):
         except Exception:
             pass
 
+@router.get("/otp-channels")
+async def get_active_otp_channels():
+    has_whatsapp = bool(os.environ.get("WHATSAPP_API_KEY", "").strip() or os.environ.get("TWILIO_WHATSAPP_FROM", "").strip() or os.environ.get("BREVO_WHATSAPP_SENDER", "").strip())
+    has_sms = bool(os.environ.get("BREVO_API_KEY", "").strip() or os.environ.get("TWILIO_ACCOUNT_SID", "").strip() or os.environ.get("MSG91_AUTH_KEY", "").strip())
+    has_email = bool(os.environ.get("BREVO_API_KEY", "").strip() or os.environ.get("RESEND_API_KEY", "").strip())
+
+    phone_channel = "WhatsApp" if has_whatsapp else ("SMS" if has_sms else "Email")
+    label = f"Email + {phone_channel}" if phone_channel in ("WhatsApp", "SMS") else "Email"
+    return {
+        "email_enabled": has_email,
+        "whatsapp_enabled": has_whatsapp,
+        "sms_enabled": has_sms,
+        "phone_channel": phone_channel,
+        "display_label": label
+    }
+
 # ----------------- Institutional Cluster Sign Up & Admin Console -----------------
 
 @router.post("/institution/register", status_code=201)
