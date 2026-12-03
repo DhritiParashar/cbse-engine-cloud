@@ -1445,7 +1445,7 @@ if(document.getElementById(String.fromCharCode(115,101,99,65,76,97,98,101,108)))
             document.getElementById('chapterTitle').innerText = ch.name;
             document.getElementById('chapterDesc').innerText = ch.desc;
 
-            const overviewContent = ch.overview || `<p>${ch.desc}</p>`;
+            const overviewContent = typeof window.renderCbseExpandedSixPillars === 'function' ? window.renderCbseExpandedSixPillars(ch) : (ch.overview || `<p>${ch.desc}</p>`);
             document.getElementById('expOverviewContainer').innerHTML = overviewContent;
             document.getElementById('exp1Container').innerHTML = ch.exp1 || '<div class="p-8 text-center text-slate-400 bg-surfaceLight rounded-xl border border-slate-700/60 font-sans"><div class="text-indigo-400 font-bold mb-1">📘 Unit Overview &amp; Fundamentals</div><p class="text-xs text-slate-300 max-w-lg mx-auto mb-3">' + (ch.desc || '') + '</p><div class="text-[11px] text-slate-500">Structured experimental matrix is not applicable for this curriculum unit. Use Intuition and Diagnostics for mastery.</div></div>';
         document.getElementById('exp2Container').innerHTML = ch.exp2 || '';
@@ -5284,7 +5284,7 @@ window.downloadDiagnosticMarksheet = function() {
 <script src="/js/core/auth.js?v=20261117cbse"></script>
     <script src="data/curriculumManifest.js"></script>
     <script src="js/classSwitcher.js?v=20261122v37"></script>
-    <script src="/js/modules/cbse_unified_v25.js?v=20261122v40"></script>
+    <script src="/js/modules/cbse_unified_v25.js?v=1796256199"></script>
 
 <!-- UNIVERSAL FLOATING GO-TO-TOP BUTTON (ALL 7 PORTALS) -->
 <style>
