@@ -167,10 +167,7 @@ async def login_institution(payload: InstitutionLoginRequest, pool: asyncpg.Pool
 
 @router.post("/student/register", status_code=status.HTTP_201_CREATED)
 async def register_student(payload: StudentRegisterRequest, pool: asyncpg.Pool = Depends(get_db_pool)):
-    if payload.student_class != 10:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Class {payload.student_class} is currently locked. Only Class 10 is activated."
+    if (getattr(req, "student_class", 10) not in (10, 11, 12)): raise HTTPException(status_code=400, detail="Select Class 10, 11, or 12.")
         )
 
     code_clean = payload.institution_code.strip().upper()
