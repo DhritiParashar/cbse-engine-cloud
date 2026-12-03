@@ -1076,3 +1076,87 @@
     window.renderCbseBoardForecaster();
   });
 })();
+
+// RUNTIME 6-PILLAR YOUNGER-READER STUDY GUIDE HOOK + LATEX SANITIZER (CBSE CLASS 9-12)
+(function () {
+  function sanitizeBrokenTex(html) {
+    return String(html || "")
+      .replace(/(\d)\s*\t?imes\s*(\d)/g, "$1 \\times $2")
+      .replace(/(\d)\s*dots\b/g, "$1 \\ldots");
+  }
+
+  window.buildCbseSixPillarHtml = function (ch) {
+    if (!ch) return "";
+    const rawOverview = sanitizeBrokenTex(String(ch.overview || ch.desc || ""));
+    const cleanText = rawOverview.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const sentences = cleanText.split(/(?<=[.!?])\s+/).filter(Boolean);
+
+    const storyIntro = sentences.length > 2
+      ? sentences.slice(0, Math.ceil(sentences.length / 2)).join(" ")
+      : (cleanText || `${ch.name} is a core NCERT chapter carrying ${ch.weight || 6} marks in the CBSE Board Examination.`);
+
+    const conceptBridge = sentences.length > 2
+      ? sentences.slice(Math.ceil(sentences.length / 2)).join(" ")
+      : "How to Think About This Chapter: Start every CBSE board solution by writing down what is GIVEN, stating the exact NCERT theorem or formula by name, showing every intermediate step clearly, and boxing the final answer with proper SI units.";
+
+    const traps = (ch.errorFinder && Array.isArray(ch.errorFinder.traps)) ? ch.errorFinder.traps : [];
+    const examTip = (ch.vernacular && ch.vernacular.English)
+      ? ch.vernacular.English
+      : "Write all intermediate steps clearly—CBSE awards fractional step marks (0.5M + 1M + 1M) even if a final arithmetic slip occurs.";
+
+    const trapsHtml = traps.length
+      ? `<div class="space-y-2 mt-2">` + traps.map((tp, i) => `
+          <div class="p-3 rounded-lg bg-white/95 dark:bg-slate-950/70 border border-rose-200 dark:border-rose-900/50 text-xs text-slate-800 dark:text-slate-200 leading-relaxed">
+            <strong class="text-rose-700 dark:text-rose-300">Board Trap #${i + 1} — ${tp.title} (${tp.severity || "1 Mark Risk"}):</strong>
+            <span class="block mt-0.5 text-slate-700 dark:text-slate-300">${sanitizeBrokenTex(tp.explanation)}</span>
+          </div>
+        `).join("") + `</div>`
+      : `<div class="p-3 rounded-lg bg-white/95 dark:bg-slate-950/70 border border-rose-200 dark:border-rose-900/50 text-xs text-slate-800 dark:text-slate-200 leading-relaxed mt-2">
+          <strong class="text-rose-700 dark:text-rose-300">Common Board Deduction — Skipping Reason Brackets &amp; Units:</strong>
+          <span class="block mt-0.5 text-emerald-700 dark:text-emerald-300 font-semibold">Board Guardrail: Always state the theorem name in brackets (e.g., '[By Basic Proportionality Theorem]') and include physical units (cm, sq. units, km/h) in your concluding line.</span>
+        </div>`;
+
+    const pillars = [
+      { num: "01", title: "Intuitive Story & NCERT Real-World Foundation (Why We Learn This)", cls: "border-indigo-300 dark:border-indigo-500/30 bg-indigo-50/80 dark:bg-indigo-950/30", tag: "text-indigo-700 dark:text-indigo-300", body: `<p class="text-xs md:text-sm text-slate-800 dark:text-slate-200 leading-relaxed mt-2">${storyIntro}</p>` },
+      { num: "02", title: "Deep Concept Bridge: Visualizing the Idea Before Memorizing Formulas", cls: "border-emerald-300 dark:border-emerald-500/30 bg-emerald-50/80 dark:bg-emerald-950/30", tag: "text-emerald-700 dark:text-emerald-300", body: `<p class="text-xs md:text-sm text-slate-800 dark:text-slate-200 leading-relaxed mt-2">${conceptBridge}</p>` },
+      { num: "03", title: "Complete NCERT Syllabus Map & Question Formats (1M to 5M)", cls: "border-sky-300 dark:border-sky-500/30 bg-sky-50/80 dark:bg-sky-950/30", tag: "text-sky-700 dark:text-sky-300", body: `<div class="space-y-2 mt-2 text-xs text-slate-800 dark:text-slate-200 leading-relaxed"><div class="p-2.5 rounded-lg bg-white/95 dark:bg-slate-950/70 border border-sky-200 dark:border-slate-800"><strong>[Section A &bull; 1-Mark MCQs &amp; Assertion-Reason]:</strong> Direct definition checks, formula conditions, and graph/diagram identification from NCERT Examples.</div><div class="p-2.5 rounded-lg bg-white/95 dark:bg-slate-950/70 border border-sky-200 dark:border-slate-800"><strong>[Sections B &amp; C &bull; 2-Mark &amp; 3-Mark Standard Proofs]:</strong> Step-by-step NCERT Exercise derivations requiring clear Given, To Prove, and Proof blocks.</div><div class="p-2.5 rounded-lg bg-white/95 dark:bg-slate-950/70 border border-sky-200 dark:border-slate-800"><strong>[Sections D &amp; E &bull; 5-Mark Long Answers &amp; 4-Mark Case Studies]:</strong> Real-life application word problems and multi-part competency passages.</div></div>` },
+      { num: "04", title: "CBSE Step-Marking Rubric & Examiner Presentation Rules", cls: "border-violet-300 dark:border-violet-500/30 bg-violet-50/80 dark:bg-violet-950/30", tag: "text-violet-700 dark:text-violet-300", body: `<div class="space-y-2 mt-2 text-xs text-slate-800 dark:text-slate-200 leading-relaxed"><div class="p-2.5 rounded-lg bg-white/95 dark:bg-slate-950/70 border border-violet-200 dark:border-slate-800"><strong>Step 1 (0.5 &ndash; 1.0 Mark):</strong> Neat labeled diagram + explicit 'Given' and 'Formula' statement.</div><div class="p-2.5 rounded-lg bg-white/95 dark:bg-slate-950/70 border border-violet-200 dark:border-slate-800"><strong>Step 2 (1.5 &ndash; 2.5 Marks):</strong> Clean line-by-line substitution and algebraic simplification without skipping steps.</div><div class="p-2.5 rounded-lg bg-white/95 dark:bg-slate-950/70 border border-violet-200 dark:border-slate-800"><strong>Step 3 (0.5 &ndash; 1.0 Mark):</strong> Explicit rejection of invalid/negative roots + boxed concluding statement with units.</div></div>` },
+      { num: "05", title: "Common Student Mistakes & Half-Mark Deduction Guardrails", cls: "border-rose-300 dark:border-rose-500/30 bg-rose-50/80 dark:bg-rose-950/30", tag: "text-rose-700 dark:text-rose-300", body: trapsHtml },
+      { num: "06", title: "Board Exam Pacing & Chapter Mastery Checklist", cls: "border-amber-300 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-950/30", tag: "text-amber-700 dark:text-amber-300", body: `<div class="space-y-1.5 mt-1.5 text-xs text-slate-800 dark:text-slate-200 leading-relaxed"><p><strong>Examiner Insider Tip:</strong> ${sanitizeBrokenTex(examTip)}</p><p><strong>Recommended Study Flow:</strong> Read all 6 Pillars above &rarr; Study the worked formulas &amp; proofs in the next two sub-tabs &rarr; Solve all 12 Chapter Diagnostic questions before taking a timed mock.</p></div>` }
+    ];
+
+    return `
+      <div data-cbse-six-pillars="1" class="space-y-4">
+        <div class="space-y-3.5">` + pillars.map(p => `
+          <div class="p-4 rounded-xl border ${p.cls}">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-mono text-[10px] font-extrabold ${p.tag}">PILLAR ${p.num}</span>
+              <span class="text-xs font-extrabold uppercase tracking-wide ${p.tag}">${p.title}</span>
+            </div>
+            ${p.body}
+          </div>
+        `).join("") + `</div>
+        ${rawOverview ? `<div class="pt-3 border-t border-slate-300 dark:border-slate-800">${rawOverview}</div>` : ""}
+      </div>
+    `;
+  };
+
+  function ensureCbseTab1SixPillars() {
+    const box = document.getElementById("expOverviewContainer");
+    if (!box || box.querySelector("[data-cbse-six-pillars]")) return;
+    const subj = (typeof currentSubject !== "undefined" && currentSubject) ? currentSubject : "MATH";
+    const reg = (typeof subjectsRegistry !== "undefined" && subjectsRegistry[subj]) ? subjectsRegistry[subj].chapters : {};
+    const key = (typeof currentChapterKey !== "undefined" && reg[currentChapterKey]) ? currentChapterKey : Object.keys(reg)[0];
+    const ch = reg[key];
+    if (!ch) return;
+    box.innerHTML = window.buildCbseSixPillarHtml(ch);
+    if (window.renderMathInElement) {
+      try {
+        renderMathInElement(box, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }], throwOnError: false });
+      } catch (_) {}
+    }
+  }
+
+  setInterval(ensureCbseTab1SixPillars, 250);
+  window.addEventListener("DOMContentLoaded", () => setTimeout(ensureCbseTab1SixPillars, 150));
+})();
