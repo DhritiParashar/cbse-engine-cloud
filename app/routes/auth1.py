@@ -167,8 +167,11 @@ async def login_institution(payload: InstitutionLoginRequest, pool: asyncpg.Pool
 
 @router.post("/student/register", status_code=status.HTTP_201_CREATED)
 async def register_student(payload: StudentRegisterRequest, pool: asyncpg.Pool = Depends(get_db_pool)):
-    if payload.student_class not in (10, 11, 12):
-        raise HTTPException(status_code=400, detail="Select Class 10, 11, or 12.")
+    if payload.student_class != 10:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Class {payload.student_class} is currently locked. Only Class 10 is activated."
+        )
 
     code_clean = payload.institution_code.strip().upper()
     async with pool.acquire() as conn:
@@ -215,64 +218,40 @@ async def register_student(payload: StudentRegisterRequest, pool: asyncpg.Pool =
 
 @router.post("/student/login")
 async def login_student(payload: StudentLoginRequest, pool: asyncpg.Pool = Depends(get_db_pool)):
-    try:
-        async with pool.acquire() as conn:
-            for col_ddl in [
-                "ALTER TABLE users ADD COLUMN IF NOT EXISTS student_class INTEGER DEFAULT 10",
-                "ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_tier VARCHAR(32) DEFAULT 'Institutional'",
-                "ALTER TABLE users ADD COLUMN IF NOT EXISTS active_subjects TEXT[] DEFAULT ARRAY['Mathematics','Science','Social Science']"
-            ]:
-                try:
-                    await conn.execute(col_ddl)
-                except Exception:
-                    pass
+    async with pool.acquire() as conn:
+        record = await conn.fetchrow(
+            """
+            SELECT u.user_id, u.institution_id, u.full_name, u.email, 
+                   u.password_hash, u.role, u.math_track, u.student_class,
+                   u.active_subjects, u.is_active,
+                   i.name AS institution_name, i.is_active AS inst_is_active
+            FROM users u
+            JOIN institutions i ON u.institution_id = i.institution_id
+            WHERE LOWER(u.email) = LOWER($1)
+            """,
+            payload.email.strip()
+        )
+        if not record:
+            raise HTTPException(status_code=404, detail="Student account not found.")
+        if not verify_password(payload.password, record["password_hash"]):
+            raise HTTPException(status_code=401, detail="Invalid password.")
+        if not record["is_active"] or not record["inst_is_active"]:
+            raise HTTPException(status_code=403, detail="Student account or institution is inactive.")
 
-            record = await conn.fetchrow(
-                """
-                SELECT u.user_id, u.institution_id, u.full_name, u.email,
-                       u.password_hash, u.role, u.math_track, u.student_class,
-                       u.active_subjects, u.is_active,
-                       COALESCE(u.plan_tier, 'Institutional') AS plan_tier,
-                       COALESCE(i.name, 'Direct Learner') AS institution_name,
-                       COALESCE(i.is_active, TRUE) AS inst_is_active
-                FROM users u
-                LEFT JOIN institutions i ON u.institution_id = i.institution_id
-                WHERE LOWER(u.email) = LOWER($1)
-                """,
-                payload.email.strip()
-            )
-            if not record:
-                raise HTTPException(status_code=404, detail="Student account not found.")
-            if not verify_password(payload.password, record["password_hash"]):
-                raise HTTPException(status_code=401, detail="Invalid password.")
-            if record["is_active"] is False or record["inst_is_active"] is False:
-                raise HTTPException(status_code=403, detail="Student account or institution is inactive.")
-
-            assigned_tier = record["plan_tier"] or ("Institutional" if record["institution_id"] else "Free")
-            raw_subjs = record["active_subjects"]
-            subjs_list = list(raw_subjs) if isinstance(raw_subjs, (list, tuple)) else ["Mathematics", "Science", "Social Science"]
-
-            token_payload = {
-                "user_id": str(record["user_id"]),
-                "institution_id": record["institution_id"],
-                "institution_name": record["institution_name"],
-                "full_name": record["full_name"],
-                "email": record["email"],
-                "student_class": int(record["student_class"] or 10),
-                "math_track": record["math_track"] or "Standard",
-                "active_subjects": subjs_list,
-                "role": record["role"] or "student",
-                "plan_tier": assigned_tier,
-                "plan": assigned_tier
-            }
-            return {
-                "status": "success",
-                "access_token": create_access_token(token_payload),
-                "user": token_payload,
-                "portal": "GOALisB Master Engine"
-            }
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Login DB/Server Error: {type(exc).__name__}: {exc}")
-
+        token_payload = {
+            "user_id": str(record["user_id"]),
+            "institution_id": record["institution_id"],
+            "institution_name": record["institution_name"],
+            "full_name": record["full_name"],
+            "email": record["email"],
+            "student_class": record["student_class"] or 10,
+            "math_track": record["math_track"],
+            "active_subjects": record["active_subjects"] or ["Mathematics"],
+            "role": record["role"]
+        }
+        return {
+            "status": "success",
+            "access_token": create_access_token(token_payload),
+            "user": token_payload,
+            "portal": "GOALisB Master Engine"
+        }
