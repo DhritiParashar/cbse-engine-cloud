@@ -36,7 +36,8 @@ async def close_db_pool():
         print("Closed Neon DB connection pool.")
 
 async def get_db_pool():
-    global _db_pool
-    if _db_pool is None:
-        await init_db_pool()
-    return _db_pool
+    for k in ("_pool", "db_pool", "pool"):
+        if k in globals() and globals()[k] is not None:
+            return globals()[k]
+    return None
+

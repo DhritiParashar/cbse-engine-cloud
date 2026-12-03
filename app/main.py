@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Optional
 from pydantic import BaseModel
 from fastapi import FastAPI, Depends
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -44,6 +44,13 @@ async def startup():
 @app.on_event("shutdown")
 async def shutdown():
     await close_db_pool()
+
+@app.exception_handler(Exception)
+async def _global_json_exception_handler(request, exc):
+    return JSONResponse(
+        status_code=500,
+        content={"status": "error", "detail": f"{type(exc).__name__}: {exc}"}
+    )
 
 # Register API Routers
 app.include_router(auth_router)
