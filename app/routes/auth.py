@@ -221,15 +221,22 @@ async def register_student(payload: StudentRegisterRequest, pool: asyncpg.Pool =
 @router.post("/student/login")
 async def login_student(payload: StudentLoginRequest, pool: asyncpg.Pool = Depends(get_db_pool)):
     async with pool.acquire() as conn:
+        await conn.execute("""
+            ALTER TABLE users
+              ADD COLUMN IF NOT EXISTS student_class INTEGER DEFAULT 10,
+              ADD COLUMN IF NOT EXISTS active_subjects JSONB DEFAULT '["Mathematics","Science","Social Science"]'::jsonb,
+              ADD COLUMN IF NOT EXISTS plan_tier VARCHAR(32) DEFAULT 'Institutional';
+        """)
         record = await conn.fetchrow(
             """
-            SELECT u.user_id, u.institution_id, u.full_name, u.email, 
+            SELECT u.user_id, u.institution_id, u.full_name, u.email,
                    u.password_hash, u.role, u.math_track, u.student_class,
                    u.active_subjects, u.is_active,
                    COALESCE(u.plan_tier, 'Institutional') AS plan_tier,
-                   i.name AS institution_name, i.is_active AS inst_is_active
+                   COALESCE(i.name, 'Direct Learner') AS institution_name,
+                   COALESCE(i.is_active, TRUE) AS inst_is_active
             FROM users u
-            JOIN institutions i ON u.institution_id = i.institution_id
+            LEFT JOIN institutions i ON u.institution_id = i.institution_id
             WHERE LOWER(u.email) = LOWER($1)
             """,
             payload.email.strip()
