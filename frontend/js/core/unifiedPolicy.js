@@ -528,7 +528,8 @@
         const btn = document.getElementById("gUpSubmitBtn");
         btn.dataset.otpSent = "1";
         btn.textContent = "Verify 6-Digit OTP & Enter Workspace →";
-        showAlert(`Verification OTP sent via ${data.channels} (Ref #${data.ref_id}).`, false);
+        showAlert(`Verification OTP sent via ${data.channels} (Ref #${data.ref_id}). Valid for 10 minutes.`, false);
+        if (window.startTimedOtpCountdown) window.startTimedOtpCountdown("gUp", pendingChallengeId, "Account Registration", "gUpOtpCode", showAlert);
       } else {
         const res = await fetch("/api/auth/student/register-otp/verify", {
           method: "POST",
@@ -725,4 +726,201 @@
       }
     }
   });
+})();
+
+// --- TIMED RESEND OTP (45s Cooldown + 10m Validity) & FORGOT PASSWORD CONTROLLER ---
+(function () {
+  let _otpIntervals = {};
+
+  window.startTimedOtpCountdown = function (prefix, challengeId, purpose, targetInputId, alertFn) {
+    if (_otpIntervals[prefix]) clearInterval(_otpIntervals[prefix]);
+    let cooldown = 45;
+    let validity = 600;
+
+    const timerEl = document.getElementById(`${prefix}TimerText`);
+    const resendBtn = document.getElementById(`${prefix}ResendBtn`);
+    if (resendBtn) {
+      resendBtn.disabled = true;
+      resendBtn.className = "text-[11px] font-bold text-slate-400 cursor-not-allowed";
+    }
+
+    function updateDisplay() {
+      const vm = String(Math.floor(validity / 60)).padStart(2, "0");
+      const vs = String(validity % 60).padStart(2, "0");
+      if (timerEl) {
+        timerEl.textContent = validity > 0 ? `Valid for ${vm}:${vs}` : "OTP Expired — Click Resend";
+        timerEl.className = validity > 60 ? "text-[11px] font-mono font-bold text-emerald-700" : "text-[11px] font-mono font-bold text-rose-600";
+      }
+      if (resendBtn) {
+        if (cooldown > 0) {
+          resendBtn.disabled = true;
+          resendBtn.textContent = `Resend OTP in ${cooldown}s`;
+          resendBtn.className = "text-[11px] font-bold text-slate-400 cursor-not-allowed";
+        } else {
+          resendBtn.disabled = false;
+          resendBtn.textContent = "↻ Resend OTP Now";
+          resendBtn.className = "text-[11px] font-extrabold text-indigo-600 hover:underline cursor-pointer";
+        }
+      }
+    }
+
+    updateDisplay();
+    _otpIntervals[prefix] = setInterval(() => {
+      if (cooldown > 0) cooldown--;
+      if (validity > 0) validity--;
+      updateDisplay();
+      if (validity <= 0) clearInterval(_otpIntervals[prefix]);
+    }, 1000);
+
+    if (resendBtn) {
+      resendBtn.onclick = async () => {
+        if (resendBtn.disabled) return;
+        resendBtn.disabled = true;
+        resendBtn.textContent = "Sending...";
+        try {
+          const res = await fetch("/api/auth/otp/resend", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ challenge_id: challengeId, purpose })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            if (alertFn) alertFn(data.detail || "Could not resend OTP.", true);
+            return;
+          }
+          if (data.dev_otp && targetInputId) {
+            const inp = document.getElementById(targetInputId);
+            if (inp) inp.value = data.dev_otp;
+          }
+          if (alertFn) alertFn(`Fresh OTP sent via ${data.channels} (valid for 10 mins).`, false);
+          window.startTimedOtpCountdown(prefix, challengeId, purpose, targetInputId, alertFn);
+        } catch (e) {
+          if (alertFn) alertFn("Network error resending OTP.", true);
+        }
+      };
+    }
+  };
+
+  // Inject Forgot Password link + panel & Sign-Up timed Resend bar whenever Auth Gate renders
+  setInterval(() => {
+    const signInForm = document.getElementById("gFormSignIn");
+    const passInput = document.getElementById("gInPass");
+    if (signInForm && passInput && !document.getElementById("gForgotPassTrigger")) {
+      const lbl = passInput.previousElementSibling;
+      if (lbl) {
+        lbl.className = "flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5";
+        lbl.innerHTML = `<span>Password</span><button type="button" id="gForgotPassTrigger" class="text-indigo-600 hover:underline font-extrabold normal-case cursor-pointer">Forgot Password?</button>`;
+      }
+
+      // Create Forgot Password Recovery Form inside right auth column
+      const forgotForm = document.createElement("form");
+      forgotForm.id = "gFormForgot";
+      forgotForm.className = "hidden space-y-3.5 text-xs";
+      forgotForm.innerHTML = `
+        <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-[11px] text-indigo-900">
+          <strong>Account Recovery:</strong> Enter your registered Student or Institution Admin email to receive a 6-digit reset OTP (valid for 10 minutes).
+        </div>
+        <div>
+          <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Registered Email Address</label>
+          <input type="email" id="gFpEmail" required placeholder="student@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white outline-none focus:border-indigo-600">
+        </div>
+        <div id="gFpStep2Box" class="hidden space-y-3 p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-300">
+          <div class="flex items-center justify-between">
+            <span id="gFpTimerText" class="text-[11px] font-mono font-bold text-emerald-700">Valid for 10:00</span>
+            <button type="button" id="gFpResendBtn" class="text-[11px] font-bold text-slate-400">Resend OTP in 45s</button>
+          </div>
+          <div>
+            <label class="block text-[10px] font-extrabold uppercase text-emerald-900 mb-1">6-Digit Recovery OTP</label>
+            <input type="text" id="gFpOtp" maxlength="6" placeholder="123456" class="w-full px-3 py-2 rounded-xl border border-emerald-400 bg-white font-mono text-center text-base tracking-widest font-bold">
+          </div>
+          <div>
+            <label class="block text-[10px] font-extrabold uppercase text-emerald-900 mb-1">New Password (Min 6 Characters)</label>
+            <input type="password" id="gFpNewPass" minlength="6" placeholder="••••••••" class="w-full px-3 py-2 rounded-xl border border-emerald-400 bg-white outline-none">
+          </div>
+        </div>
+        <button type="submit" id="gFpSubmitBtn" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm cursor-pointer">Send Password Reset OTP →</button>
+        <div class="text-center pt-1">
+          <button type="button" id="gFpBackToSignIn" class="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer">← Back to Sign In</button>
+        </div>
+      `;
+      signInForm.insertAdjacentElement("afterend", forgotForm);
+
+      const alertBox = document.getElementById("gAuthAlert");
+      const showFpAlert = (msg, isErr = true) => {
+        if (!alertBox) return;
+        alertBox.className = `p-3.5 rounded-xl text-xs font-semibold border ${isErr ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-800"}`;
+        alertBox.textContent = msg;
+        alertBox.classList.remove("hidden");
+      };
+
+      document.getElementById("gForgotPassTrigger").onclick = () => {
+        signInForm.classList.add("hidden");
+        forgotForm.classList.remove("hidden");
+        document.getElementById("gFpEmail").value = document.getElementById("gInEmail")?.value || "";
+        const h = document.getElementById("gPanelHeading");
+        const s = document.getElementById("gPanelSub");
+        if (h) h.textContent = "Reset Your Account Password";
+        if (s) s.textContent = "Verify your identity with a time-bound 6-digit OTP.";
+      };
+
+      document.getElementById("gFpBackToSignIn").onclick = () => {
+        forgotForm.classList.add("hidden");
+        signInForm.classList.remove("hidden");
+        if (alertBox) alertBox.classList.add("hidden");
+      };
+
+      let fpChallengeId = null;
+      forgotForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const email = document.getElementById("gFpEmail").value.trim();
+        if (!fpChallengeId) {
+          const res = await fetch("/api/auth/forgot-password/init", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email })
+          });
+          const data = await res.json();
+          if (!res.ok) return showFpAlert(data.detail || "Could not send recovery OTP.");
+          fpChallengeId = data.challenge_id;
+          document.getElementById("gFpStep2Box").classList.remove("hidden");
+          document.getElementById("gFpNewPass").required = true;
+          if (data.dev_otp) document.getElementById("gFpOtp").value = data.dev_otp;
+          document.getElementById("gFpSubmitBtn").textContent = "Verify OTP & Set New Password →";
+          showFpAlert(`Recovery OTP sent via ${data.channels}. Valid for 10 minutes.`, false);
+          window.startTimedOtpCountdown("gFp", fpChallengeId, "Password Reset", "gFpOtp", showFpAlert);
+        } else {
+          const res = await fetch("/api/auth/forgot-password/reset", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              challenge_id: fpChallengeId,
+              email,
+              otp: document.getElementById("gFpOtp").value,
+              new_password: document.getElementById("gFpNewPass").value
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) return showFpAlert(data.detail || "Password reset failed.");
+          fpChallengeId = null;
+          forgotForm.classList.add("hidden");
+          signInForm.classList.remove("hidden");
+          document.getElementById("gInEmail").value = email;
+          showFpAlert("Password reset complete! Sign in with your new password.", false);
+        }
+      };
+    }
+
+    // Inject Timed Resend Bar inside Student Sign Up OTP box
+    const otpBox = document.getElementById("gOtpVerifyBox");
+    if (otpBox && !document.getElementById("gUpTimerRow")) {
+      const row = document.createElement("div");
+      row.id = "gUpTimerRow";
+      row.className = "flex items-center justify-between pt-1.5 border-t border-emerald-200/80";
+      row.innerHTML = `
+        <span id="gUpTimerText" class="text-[11px] font-mono font-bold text-emerald-700">Valid for 10:00</span>
+        <button type="button" id="gUpResendBtn" class="text-[11px] font-bold text-slate-400">Resend OTP in 45s</button>
+      `;
+      otpBox.appendChild(row);
+    }
+  }, 250);
 })();

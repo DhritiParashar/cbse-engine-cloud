@@ -883,3 +883,113 @@ async def export_all_logups_csv(key: str = Query(...), pool: Optional[asyncpg.Po
         media_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="goalisb_cbse_all_logups_audit.csv"'}
     )
+
+# ----------------- Timed Resend OTP & Forgot Password Recovery -----------------
+
+@router.post("/otp/resend")
+async def resend_timed_otp(payload: CbseResendOtpModel, pool: Optional[asyncpg.Pool] = Depends(get_db_pool)):
+    cid = int(payload.challenge_id)
+    now_utc = datetime.utcnow()
+    new_otp = f"{secrets.randbelow(900000) + 100000}"
+    new_exp = now_utc + timedelta(seconds=OTP_VALIDITY_SECONDS)
+
+    if pool is None:
+        ch = _LOCAL_OTPS.get(cid)
+        if not ch:
+            raise HTTPException(status_code=404, detail="OTP session not found. Please start again.")
+        ch["otp_code"] = new_otp
+        ch["expires_at"] = new_exp
+        meta = ch.get("meta", {})
+        sent, info, dev_otp = _dispatch_dual_otp(ch["email"], meta.get("phone", ""), meta.get("full_name", "User"), new_otp, payload.purpose, cid)
+        return {"ok": True, "challenge_id": cid, "channels": info, "dev_otp": dev_otp, "expires_in": OTP_VALIDITY_SECONDS, "cooldown_seconds": 45}
+
+    async with pool.acquire() as conn:
+        await _ensure_schema(conn)
+        ch = await conn.fetchrow("SELECT challenge_id, email, payload_json FROM otp_challenges WHERE challenge_id = $1", cid)
+        if not ch:
+            raise HTTPException(status_code=404, detail="OTP session expired. Please initiate again.")
+        meta = json.loads(ch["payload_json"] or "{}")
+        await conn.execute(
+            "UPDATE otp_challenges SET otp_code = $1, expires_at = $2, verified = FALSE WHERE challenge_id = $3",
+            new_otp, new_exp, cid
+        )
+        sent, info, dev_otp = _dispatch_dual_otp(ch["email"], meta.get("phone", ""), meta.get("full_name", "User"), new_otp, payload.purpose, cid)
+        if not sent:
+            raise HTTPException(status_code=502, detail=f"OTP resend failed ({info})")
+        return {"ok": True, "challenge_id": cid, "channels": info, "dev_otp": dev_otp, "expires_in": OTP_VALIDITY_SECONDS, "cooldown_seconds": 45}
+
+@router.post("/forgot-password/init")
+async def init_forgot_password(payload: OtpRequestModel, pool: Optional[asyncpg.Pool] = Depends(get_db_pool)):
+    clean_email = payload.email.strip().lower()
+    otp_code = f"{secrets.randbelow(900000) + 100000}"
+    expires_at = datetime.utcnow() + timedelta(seconds=OTP_VALIDITY_SECONDS)
+
+    if pool is None:
+        u = _LOCAL_USERS.get(clean_email)
+        inst = next((v for v in _LOCAL_INSTS.values() if v.get("admin_email") == clean_email), None)
+        if not u and not inst:
+            raise HTTPException(status_code=404, detail="No student or institution account found with this email.")
+        full_name = (u or inst).get("full_name") or (u or inst).get("name") or "User"
+        phone = (u or {}).get("phone", "")
+        cid = len(_LOCAL_OTPS) + 501
+        _LOCAL_OTPS[cid] = {
+            "challenge_id": cid, "email": clean_email, "otp_code": otp_code,
+            "expires_at": expires_at, "meta": {"full_name": full_name, "phone": phone, "is_inst": bool(inst and not u)}
+        }
+        sent, info, dev_otp = _dispatch_dual_otp(clean_email, phone, full_name, otp_code, "Password Reset", cid)
+        return {"ok": True, "challenge_id": cid, "email": clean_email, "channels": info, "dev_otp": dev_otp, "expires_in": OTP_VALIDITY_SECONDS, "cooldown_seconds": 45}
+
+    async with pool.acquire() as conn:
+        await _ensure_schema(conn)
+        u = await conn.fetchrow("SELECT user_id, full_name, COALESCE(phone, '') AS phone FROM users WHERE LOWER(email) = $1", clean_email)
+        inst = None if u else await conn.fetchrow("SELECT institution_id, name, COALESCE(admin_phone, '') AS phone FROM institutions WHERE LOWER(admin_email) = $1", clean_email)
+        if not u and not inst:
+            raise HTTPException(status_code=404, detail="No registered student or institution account found for this email.")
+
+        full_name = u["full_name"] if u else inst["name"]
+        phone = u["phone"] if u else inst["phone"]
+        blob = json.dumps({"full_name": full_name, "phone": phone, "is_inst": bool(inst and not u)})
+        row = await conn.fetchrow(
+            "INSERT INTO otp_challenges (email, otp_code, purpose, payload_json, expires_at) VALUES ($1, $2, 'reset', $3, $4) RETURNING challenge_id",
+            clean_email, otp_code, blob, expires_at
+        )
+        cid = row["challenge_id"]
+        sent, info, dev_otp = _dispatch_dual_otp(clean_email, phone, full_name, otp_code, "Password Reset", cid)
+        if not sent:
+            raise HTTPException(status_code=502, detail=f"Recovery OTP dispatch failed ({info})")
+        return {"ok": True, "challenge_id": cid, "email": clean_email, "channels": info, "dev_otp": dev_otp, "expires_in": OTP_VALIDITY_SECONDS, "cooldown_seconds": 45}
+
+@router.post("/forgot-password/reset")
+async def complete_forgot_password(payload: OtpResetModel, pool: Optional[asyncpg.Pool] = Depends(get_db_pool)):
+    if len(payload.new_password.strip()) < 6:
+        raise HTTPException(status_code=400, detail="New password must be at least 6 characters.")
+    clean_email = payload.email.strip().lower()
+    new_hash = hash_password(payload.new_password.strip())
+    now_utc = datetime.utcnow()
+
+    if pool is None:
+        ch = _LOCAL_OTPS.get(int(payload.challenge_id or 0))
+        if not ch or ch["email"] != clean_email or ch["otp_code"] != payload.otp.strip() or ch["expires_at"] < now_utc:
+            raise HTTPException(status_code=400, detail="Invalid or expired recovery OTP.")
+        if clean_email in _LOCAL_USERS:
+            _LOCAL_USERS[clean_email]["password_hash"] = new_hash
+        for inst in _LOCAL_INSTS.values():
+            if inst.get("admin_email") == clean_email:
+                inst["admin_password_hash"] = new_hash
+        return {"status": "success", "message": "Password updated successfully. You can now sign in."}
+
+    async with pool.acquire() as conn:
+        await _ensure_schema(conn)
+        ch = await conn.fetchrow(
+            "SELECT challenge_id, email, otp_code, expires_at FROM otp_challenges WHERE challenge_id = $1",
+            int(payload.challenge_id or 0)
+        )
+        if not ch or ch["email"].lower() != clean_email or ch["otp_code"] != payload.otp.strip():
+            raise HTTPException(status_code=400, detail="Incorrect recovery OTP code.")
+        if ch["expires_at"] < now_utc:
+            raise HTTPException(status_code=400, detail="Recovery OTP expired after 10 minutes. Click Resend OTP.")
+
+        await conn.execute("UPDATE users SET password_hash = $1 WHERE LOWER(email) = $2", new_hash, clean_email)
+        await conn.execute("UPDATE institutions SET admin_password_hash = $1 WHERE LOWER(admin_email) = $2", new_hash, clean_email)
+        await conn.execute("UPDATE otp_challenges SET verified = TRUE WHERE challenge_id = $1", ch["challenge_id"])
+        return {"status": "success", "message": "Password updated successfully. Sign in with your new password."}
