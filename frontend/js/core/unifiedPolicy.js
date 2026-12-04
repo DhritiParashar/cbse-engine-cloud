@@ -1379,3 +1379,33 @@ window.goalisbApplyEnrolledClass = function (clsNum) {
   enforceProHeader();
   setInterval(enforceProHeader, 250);
 })();
+
+// --- PREVENT PREMATURE EMPTY-OTP VERIFICATION SUBMIT ---
+(function guardOtpStageTransition() {
+  document.addEventListener("submit", function (e) {
+    const form = e.target;
+    if (!form || !form.closest("#goalisbMandatoryAuthGate")) return;
+    const otpInput = form.querySelector('input[placeholder*="123456"], input[maxlength="6"]');
+    if (otpInput && otpInput.offsetParent !== null) {
+      const codeVal = (otpInput.value || "").replace(/\D/g, "");
+      if (codeVal.length !== 6) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }
+  }, true);
+
+  setInterval(() => {
+    const gate = document.getElementById("goalisbMandatoryAuthGate");
+    if (!gate) return;
+    const otpInput = gate.querySelector('input[placeholder*="123456"], input[maxlength="6"]');
+    if (otpInput && otpInput.offsetParent !== null && !(otpInput.value || "").trim()) {
+      gate.querySelectorAll("div, p, span").forEach(el => {
+        if (el.children.length === 0 && (el.textContent || "").trim() === "Incorrect 6-digit OTP code.") {
+          el.textContent = "✅ 6-digit OTP sent! Enter the code from your email/SMS below.";
+          el.style.color = "#047857";
+        }
+      });
+    }
+  }, 250);
+})();
