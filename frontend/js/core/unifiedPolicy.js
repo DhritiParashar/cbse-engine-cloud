@@ -1,3 +1,4 @@
+fetch("/api/health").catch(() => {});
 // GOALisB International Full-Frame Auth & Onboarding Console (v3.0)
 (function () {
   const TOKEN_KEY = "goalisb_cbse_token";
@@ -746,6 +747,7 @@
       document.querySelectorAll("header span, header div").forEach(el => {
         if (el.childNodes.length === 1 && el.textContent.trim() === "Guest Mode") {
           el.textContent = user.full_name || user.email || "Student";
+                  if (user.student_class && window.goalisbApplyEnrolledClass) window.goalisbApplyEnrolledClass(user.student_class);
         }
       });
       if (user.trial_expired && (user.plan_tier || "FREE").toUpperCase() === "FREE") {
@@ -1241,3 +1243,29 @@ setInterval(() => {
     }
   }
 }, 250);
+
+window.goalisbApplyEnrolledClass = function (clsNum) {
+  const targetCls = String(clsNum || "12");
+  localStorage.setItem("cbse_selected_class", targetCls);
+  localStorage.setItem("selectedClass", targetCls);
+
+  // Update header CLASS badge text
+  document.querySelectorAll("header span, header div, header button").forEach(el => {
+    const t = (el.textContent || "").trim();
+    if (/^CLASS\s*(10|11|12)$/i.test(t) && el.childNodes.length === 1) {
+      el.textContent = "CLASS " + targetCls;
+    }
+  });
+
+  // Trigger native class switcher if exposed on window or select dropdown
+  if (typeof window.selectClass === "function") {
+    try { window.selectClass(parseInt(targetCls, 10)); } catch (e) {}
+  } else if (typeof window.switchClass === "function") {
+    try { window.switchClass(parseInt(targetCls, 10)); } catch (e) {}
+  }
+  const clsSelect = document.querySelector("select[id*='class' i], select[name*='class' i]");
+  if (clsSelect && !clsSelect.closest("#goalisbMandatoryAuthGate") && clsSelect.value !== targetCls) {
+    clsSelect.value = targetCls;
+    clsSelect.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+};
