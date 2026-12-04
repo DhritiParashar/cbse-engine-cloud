@@ -1162,3 +1162,72 @@ document.addEventListener("click", async function (e) {
   `;
   document.head.appendChild(st);
 })();
+
+// --- BULLETPROOF DELEGATED SIGN-IN HANDLER ---
+document.addEventListener("submit", async function (e) {
+  const form = e.target;
+  if (!form || form.id !== "gFormSignIn") return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+
+  const emailEl = document.getElementById("gInEmail");
+  const passEl = document.getElementById("gInPass");
+  const clsEl = document.getElementById("gInClass");
+  const submitBtn = form.querySelector("button[type='submit'], button");
+
+  const email = (emailEl?.value || "").trim();
+  const password = passEl?.value || "";
+  const student_class = parseInt(clsEl?.value || "12", 10);
+
+  let banner = document.getElementById("gSignInStatusBanner");
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.id = "gSignInStatusBanner";
+    banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2";
+    form.prepend(banner);
+  }
+
+  if (!email || !password) {
+    banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-rose-50 text-rose-700 border-rose-200";
+    banner.textContent = "Please enter both your registered email address and password.";
+    return;
+  }
+
+  const origText = submitBtn ? submitBtn.textContent : "Sign In to Workspace →";
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Signing in to Workspace...";
+  }
+  banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-indigo-50 text-indigo-700 border-indigo-200";
+  banner.textContent = `Authenticating Class ${student_class} workspace...`;
+
+  try {
+    const res = await fetch("/api/auth/student/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password, student_class })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-rose-50 text-rose-700 border-rose-200";
+      banner.textContent = data.detail || "Invalid email, class selection, or password.";
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = origText;
+      }
+      return;
+    }
+    localStorage.setItem("goalisb_cbse_token", data.access_token);
+    localStorage.setItem("goalisb_cbse_user", JSON.stringify(data.user));
+    banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-emerald-50 text-emerald-700 border-emerald-200";
+    banner.textContent = "Authenticated! Loading workspace...";
+    location.reload();
+  } catch (err) {
+    banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-rose-50 text-rose-700 border-rose-200";
+    banner.textContent = "Network error: " + err.message;
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = origText;
+    }
+  }
+}, true);
