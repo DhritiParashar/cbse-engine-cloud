@@ -1231,3 +1231,81 @@ document.addEventListener("submit", async function (e) {
     }
   }
 }, true);
+
+// --- DIRECT BUTTON CLICK HANDLER FOR SIGN IN (Bypasses autofill & form submit issues) ---
+(function bindDirectSignInButton() {
+  async function executeDirectSignIn(e) {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const label = (btn.textContent || "").trim();
+    if (!label.includes("Sign In to Workspace")) return;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const form = document.getElementById("gFormSignIn") || btn.closest("form") || btn.parentElement;
+    const emailEl = document.getElementById("gInEmail");
+    const passEl = document.getElementById("gInPass");
+    const clsEl = document.getElementById("gInClass");
+
+    const email = (emailEl?.value || "").trim();
+    const password = passEl?.value || "";
+    const student_class = parseInt(clsEl?.value || "12", 10);
+
+    let banner = document.getElementById("gSignInStatusBanner");
+    if (!banner && form) {
+      banner = document.createElement("div");
+      banner.id = "gSignInStatusBanner";
+      form.prepend(banner);
+    }
+
+    if (!email || !password) {
+      if (banner) {
+        banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-rose-50 text-rose-700 border-rose-200";
+        banner.textContent = "Please type your registered email and password (click inside fields if autofilled).";
+      }
+      return;
+    }
+
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Signing in to Workspace...";
+    if (banner) {
+      banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-indigo-50 text-indigo-700 border-indigo-200";
+      banner.textContent = `Authenticating Class ${student_class} workspace...`;
+    }
+
+    try {
+      const res = await fetch("/api/auth/student/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password, student_class })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (banner) {
+          banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-rose-50 text-rose-700 border-rose-200";
+          banner.textContent = data.detail || "Invalid email, class selection, or password.";
+        }
+        btn.disabled = false;
+        btn.textContent = origText;
+        return;
+      }
+      localStorage.setItem("goalisb_cbse_token", data.access_token);
+      localStorage.setItem("goalisb_cbse_user", JSON.stringify(data.user));
+      if (banner) {
+        banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-emerald-50 text-emerald-700 border-emerald-200";
+        banner.textContent = "Authenticated! Opening workspace...";
+      }
+      location.reload();
+    } catch (err) {
+      if (banner) {
+        banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-rose-50 text-rose-700 border-rose-200";
+        banner.textContent = "Network error: " + err.message;
+      }
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  }
+  document.addEventListener("click", executeDirectSignIn, true);
+})();
