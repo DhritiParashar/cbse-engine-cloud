@@ -260,6 +260,7 @@ async def _ensure_schema(conn):
     """)
     for ddl in [
         "ALTER TABLE institutions ADD COLUMN IF NOT EXISTS batch_size_per_class INTEGER DEFAULT 50",
+        "ALTER TABLE users ALTER COLUMN institution_id DROP NOT NULL",
         "ALTER TABLE institutions ADD COLUMN IF NOT EXISTS admin_phone VARCHAR(32) DEFAULT ''",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(32) DEFAULT ''",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS student_class INTEGER DEFAULT 10",
@@ -293,6 +294,17 @@ async def get_active_otp_channels():
         "phone_channel": phone_channel,
         "display_label": label
     }
+
+    try:
+        await conn.execute(
+            """
+            INSERT INTO institutions (institution_id, institution_code, name, admin_email, admin_password_hash, is_active)
+            VALUES ('INST_DIRECT', 'DIRECT', 'Direct Independent Learner', 'direct@goalisb.com', 'SYSTEM_MANAGED', TRUE)
+            ON CONFLICT (institution_id) DO NOTHING
+            """
+        )
+    except Exception:
+        pass
 
 # ----------------- Institutional Cluster Sign Up & Admin Console -----------------
 
@@ -631,7 +643,7 @@ async def verify_cbse_student_reg_otp(payload: CbseRegOtpVerifyModel, pool: Opti
             VALUES ($1, $2, $3, $4, $5, 'student', $6, $7, ARRAY['Mathematics','Science','Social Science','Biology'], $8, $9, 0, 1, NOW(), $10)
             RETURNING user_id, full_name, email, institution_id, math_track, student_class, active_subjects;
             """,
-            None if is_direct else meta["institution_id"], meta["full_name"], clean_email, meta.get("phone", ""),
+            (meta.get("institution_id") or "INST_DIRECT") if is_direct else meta["institution_id"], meta["full_name"], clean_email, meta.get("phone", ""),
             meta["password_hash"], meta.get("math_track", "Standard"), int(meta.get("student_class", 10)),
             tier, trial_exp, ver_status
         )
