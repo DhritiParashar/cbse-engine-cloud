@@ -1327,3 +1327,56 @@ window.goalisbApplyEnrolledClass = function (clsNum) {
   const obs = new MutationObserver(applyHeaderState);
   if (document.body) obs.observe(document.body, { childList: true, subtree: true, characterData: true });
 })();
+
+// --- DOM-LEVEL PRO ACTIVE LOCK (Hides Upgrade, removes duplicate Exit, updates Free Trial sub-label) ---
+(function lockProActiveHeaderState() {
+  function enforceProHeader() {
+    const header = document.querySelector("header");
+    if (!header) return;
+
+    let u = null;
+    try { u = JSON.parse(localStorage.getItem("goalisb_cbse_user") || "null"); } catch {}
+
+    const headerText = header.textContent || "";
+    const domHasPro = headerText.includes("PRO Active");
+    const instCode = (u?.school_code || u?.institution_code || "").trim();
+    const isInstitutional = Boolean(instCode && instCode.toUpperCase() !== "NONE" && instCode.toUpperCase() !== "DIRECT");
+    const isPro = Boolean(domHasPro || u?.plan_tier === "pro" || u?.plan_tier === "PRO" || u?.is_pro);
+
+    // If DOM shows PRO Active, persist PRO tier in localStorage so reloads stay synced
+    if (domHasPro && u && u.plan_tier !== "PRO") {
+      u.plan_tier = "PRO";
+      u.is_pro = true;
+      ["goalisb_cbse_user", "cbse_user", "goalisb_user", "auth_user", "user"].forEach(k => localStorage.setItem(k, JSON.stringify(u)));
+    }
+
+    // Hide Upgrade button & deduplicate Exit buttons
+    let exitCount = 0;
+    header.querySelectorAll("button, a").forEach(el => {
+      const t = (el.textContent || "").trim();
+      if ((isPro || isInstitutional) && t === "Upgrade") {
+        el.style.setProperty("display", "none", "important");
+        el.disabled = true;
+      }
+      if (t === "Exit") {
+        exitCount += 1;
+        if (exitCount > 1) {
+          el.style.setProperty("display", "none", "important");
+        }
+      }
+    });
+
+    // Update "(7-Day Free Trial)" sub-label next to CLASS badge when PRO or Institutional
+    if (isPro || isInstitutional) {
+      header.querySelectorAll("span, div").forEach(el => {
+        if (el.children.length === 0 && (el.textContent || "").includes("(7-Day Free Trial)")) {
+          const name = (u?.full_name && u.full_name !== "Direct Learner") ? u.full_name : "PRO Scholar";
+          el.textContent = isInstitutional ? `${name} (${instCode})` : `${name} (PRO Active)`;
+        }
+      });
+    }
+  }
+
+  enforceProHeader();
+  setInterval(enforceProHeader, 300);
+})();
