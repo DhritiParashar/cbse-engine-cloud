@@ -1163,43 +1163,39 @@ document.addEventListener("click", async function (e) {
   document.head.appendChild(st);
 })();
 
-// --- BULLETPROOF DELEGATED SIGN-IN HANDLER ---
-document.addEventListener("submit", async function (e) {
-  const form = e.target;
-  if (!form || form.id !== "gFormSignIn") return;
-  e.preventDefault();
-  e.stopImmediatePropagation();
-
+// --- CLEAN GLOBAL SIGN-IN HANDLER ---
+window.goalisbSubmitSignIn = async function (ev) {
+  if (ev) { ev.preventDefault(); ev.stopPropagation(); }
   const emailEl = document.getElementById("gInEmail");
   const passEl = document.getElementById("gInPass");
   const clsEl = document.getElementById("gInClass");
-  const submitBtn = form.querySelector("button[type='submit'], button");
+  const form = document.getElementById("gFormSignIn");
+  const btn = form ? form.querySelector("button") : null;
 
-  const email = (emailEl?.value || "").trim();
-  const password = passEl?.value || "";
-  const student_class = parseInt(clsEl?.value || "12", 10);
+  const email = (emailEl ? emailEl.value : "").trim();
+  const password = passEl ? passEl.value : "";
+  const student_class = parseInt(clsEl ? clsEl.value : "12", 10);
 
   let banner = document.getElementById("gSignInStatusBanner");
-  if (!banner) {
+  if (!banner && form) {
     banner = document.createElement("div");
     banner.id = "gSignInStatusBanner";
-    banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2";
     form.prepend(banner);
   }
 
   if (!email || !password) {
-    banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-rose-50 text-rose-700 border-rose-200";
-    banner.textContent = "Please enter both your registered email address and password.";
-    return;
+    if (banner) {
+      banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-rose-50 text-rose-700 border-rose-200";
+      banner.textContent = "Click inside Email and Password fields to confirm your credentials, then click Sign In.";
+    }
+    return false;
   }
 
-  const origText = submitBtn ? submitBtn.textContent : "Sign In to Workspace →";
-  if (submitBtn) {
-    submitBtn.disabled = true;
-    submitBtn.textContent = "Signing in to Workspace...";
+  if (btn) { btn.disabled = true; btn.textContent = "Signing in..."; }
+  if (banner) {
+    banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-indigo-50 text-indigo-700 border-indigo-200";
+    banner.textContent = `Authenticating Class ${student_class} workspace...`;
   }
-  banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-indigo-50 text-indigo-700 border-indigo-200";
-  banner.textContent = `Authenticating Class ${student_class} workspace...`;
 
   try {
     const res = await fetch("/api/auth/student/login", {
@@ -1209,103 +1205,35 @@ document.addEventListener("submit", async function (e) {
     });
     const data = await res.json();
     if (!res.ok) {
-      banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-rose-50 text-rose-700 border-rose-200";
-      banner.textContent = data.detail || "Invalid email, class selection, or password.";
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = origText;
+      if (banner) {
+        banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-rose-50 text-rose-700 border-rose-200";
+        banner.textContent = data.detail || "Invalid email, class, or password.";
       }
-      return;
+      if (btn) { btn.disabled = false; btn.textContent = "Sign In to Workspace →"; }
+      return false;
     }
     localStorage.setItem("goalisb_cbse_token", data.access_token);
     localStorage.setItem("goalisb_cbse_user", JSON.stringify(data.user));
-    banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-emerald-50 text-emerald-700 border-emerald-200";
-    banner.textContent = "Authenticated! Loading workspace...";
     location.reload();
   } catch (err) {
-    banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-rose-50 text-rose-700 border-rose-200";
-    banner.textContent = "Network error: " + err.message;
-    if (submitBtn) {
-      submitBtn.disabled = false;
-      submitBtn.textContent = origText;
-    }
-  }
-}, true);
-
-// --- DIRECT BUTTON CLICK HANDLER FOR SIGN IN (Bypasses autofill & form submit issues) ---
-(function bindDirectSignInButton() {
-  async function executeDirectSignIn(e) {
-    const btn = e.target.closest("button");
-    if (!btn) return;
-    const label = (btn.textContent || "").trim();
-    if (!label.includes("Sign In to Workspace")) return;
-
-    e.preventDefault();
-    e.stopImmediatePropagation();
-
-    const form = document.getElementById("gFormSignIn") || btn.closest("form") || btn.parentElement;
-    const emailEl = document.getElementById("gInEmail");
-    const passEl = document.getElementById("gInPass");
-    const clsEl = document.getElementById("gInClass");
-
-    const email = (emailEl?.value || "").trim();
-    const password = passEl?.value || "";
-    const student_class = parseInt(clsEl?.value || "12", 10);
-
-    let banner = document.getElementById("gSignInStatusBanner");
-    if (!banner && form) {
-      banner = document.createElement("div");
-      banner.id = "gSignInStatusBanner";
-      form.prepend(banner);
-    }
-
-    if (!email || !password) {
-      if (banner) {
-        banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-rose-50 text-rose-700 border-rose-200";
-        banner.textContent = "Please type your registered email and password (click inside fields if autofilled).";
-      }
-      return;
-    }
-
-    const origText = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = "Signing in to Workspace...";
     if (banner) {
-      banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-indigo-50 text-indigo-700 border-indigo-200";
-      banner.textContent = `Authenticating Class ${student_class} workspace...`;
+      banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-rose-50 text-rose-700 border-rose-200";
+      banner.textContent = "Connection error: " + err.message;
     }
+    if (btn) { btn.disabled = false; btn.textContent = "Sign In to Workspace →"; }
+  }
+  return false;
+};
 
-    try {
-      const res = await fetch("/api/auth/student/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, student_class })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        if (banner) {
-          banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-rose-50 text-rose-700 border-rose-200";
-          banner.textContent = data.detail || "Invalid email, class selection, or password.";
-        }
-        btn.disabled = false;
-        btn.textContent = origText;
-        return;
-      }
-      localStorage.setItem("goalisb_cbse_token", data.access_token);
-      localStorage.setItem("goalisb_cbse_user", JSON.stringify(data.user));
-      if (banner) {
-        banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-emerald-50 text-emerald-700 border-emerald-200";
-        banner.textContent = "Authenticated! Opening workspace...";
-      }
-      location.reload();
-    } catch (err) {
-      if (banner) {
-        banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-rose-50 text-rose-700 border-rose-200";
-        banner.textContent = "Network error: " + err.message;
-      }
-      btn.disabled = false;
-      btn.textContent = origText;
+setInterval(() => {
+  const form = document.getElementById("gFormSignIn");
+  if (form && !form.dataset.boundClean) {
+    form.dataset.boundClean = "1";
+    form.onsubmit = window.goalisbSubmitSignIn;
+    const btn = form.querySelector("button");
+    if (btn) {
+      btn.type = "button";
+      btn.onclick = window.goalisbSubmitSignIn;
     }
   }
-  document.addEventListener("click", executeDirectSignIn, true);
-})();
+}, 300);
