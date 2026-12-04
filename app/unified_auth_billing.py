@@ -342,8 +342,6 @@ with engine.begin() as conn:
             conn.execute(text(ddl))
         except Exception:
             pass
-seed_initial_databank()
-
 #
 
 
