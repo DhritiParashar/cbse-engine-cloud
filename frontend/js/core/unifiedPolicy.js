@@ -1328,7 +1328,7 @@ window.goalisbApplyEnrolledClass = function (clsNum) {
   if (document.body) obs.observe(document.body, { childList: true, subtree: true, characterData: true });
 })();
 
-// --- DOM-LEVEL PRO ACTIVE LOCK (Hides Upgrade, removes duplicate Exit, updates Free Trial sub-label) ---
+// --- DOM-LEVEL PRO ACTIVE LOCK (Removes Upgrade & Duplicate Exit Buttons) ---
 (function lockProActiveHeaderState() {
   function enforceProHeader() {
     const header = document.querySelector("header");
@@ -1343,28 +1343,27 @@ window.goalisbApplyEnrolledClass = function (clsNum) {
     const isInstitutional = Boolean(instCode && instCode.toUpperCase() !== "NONE" && instCode.toUpperCase() !== "DIRECT");
     const isPro = Boolean(domHasPro || u?.plan_tier === "pro" || u?.plan_tier === "PRO" || u?.is_pro);
 
-    // If DOM shows PRO Active, persist PRO tier in localStorage so reloads stay synced
     if (domHasPro && u && u.plan_tier !== "PRO") {
       u.plan_tier = "PRO";
       u.is_pro = true;
       ["goalisb_cbse_user", "cbse_user", "goalisb_user", "auth_user", "user"].forEach(k => localStorage.setItem(k, JSON.stringify(u)));
     }
 
-    // Hide Upgrade button & deduplicate Exit buttons
-    let exitCount = 0;
-    header.querySelectorAll("button, a").forEach(el => {
-      const t = (el.textContent || "").trim();
-      if ((isPro || isInstitutional) && t === "Upgrade") {
-        el.style.setProperty("display", "none", "important");
-        el.disabled = true;
-      }
-      if (t === "Exit") {
-        exitCount += 1;
-        if (exitCount > 1) {
-          el.style.setProperty("display", "none", "important");
+    // Remove Upgrade button completely when PRO or Institutional
+    if (isPro || isInstitutional) {
+      header.querySelectorAll("button, a").forEach(el => {
+        if ((el.textContent || "").trim() === "Upgrade") {
+          el.remove();
         }
-      }
-    });
+      });
+    }
+
+    // Keep only ONE Exit button (prefer the rose Exit button, remove duplicate white Exit pill)
+    const exitBtns = Array.from(header.querySelectorAll("button, a"))
+      .filter(el => (el.textContent || "").trim() === "Exit");
+    if (exitBtns.length > 1) {
+      exitBtns.slice(1).forEach(dup => dup.remove());
+    }
 
     // Update "(7-Day Free Trial)" sub-label next to CLASS badge when PRO or Institutional
     if (isPro || isInstitutional) {
@@ -1378,5 +1377,5 @@ window.goalisbApplyEnrolledClass = function (clsNum) {
   }
 
   enforceProHeader();
-  setInterval(enforceProHeader, 300);
+  setInterval(enforceProHeader, 250);
 })();
