@@ -1104,3 +1104,23 @@ document.addEventListener("click", async function (e) {
   stripDarkToggle();
   setInterval(stripDarkToggle, 400);
 })();
+
+// --- HIGH-CONTRAST HEADLINE & GLASS CARDS FOR AUTH GATE ---
+(function polishAuthShowcaseContrast() {
+  const st = document.createElement("style");
+  st.textContent = `
+    #goalisbMandatoryAuthGate h1,
+    #goalisbMandatoryAuthGate section:first-of-type h1 { color: #ffffff !important; }
+    #goalisbMandatoryAuthGate section:first-of-type h3 { color: #ffffff !important; }
+    #goalisbMandatoryAuthGate section:first-of-type .text-indigo-300 { color: #a5b4fc !important; }
+    #goalisbMandatoryAuthGate section:first-of-type .rounded-2xl {
+      background: rgba(15, 23, 42, 0.82) !important;
+      border: 1px solid rgba(129, 140, 248, 0.28) !important;
+      color: #f8fafc !important;
+    }
+    #goalisbMandatoryAuthGate section:first-of-type .rounded-2xl div,
+    #goalisbMandatoryAuthGate section:first-of-type .rounded-2xl p { color: #e2e8f0 !important; }
+    #goalisbMandatoryAuthGate section:last-of-type { padding-top: 1.25rem !important; padding-bottom: 1.25rem !important; }
+  `;
+  document.head.appendChild(st);
+})();
