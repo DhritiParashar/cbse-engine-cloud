@@ -1068,3 +1068,25 @@ document.addEventListener("click", async function (e) {
     new MutationObserver(syncHeaderButtons).observe(document.body, { childList: true, subtree: true });
   }
 })();
+
+// --- PERMANENT LIGHT MODE ENFORCEMENT (Dark Mode Removed) ---
+(function enforcePermanentLightMode() {
+  localStorage.removeItem("theme");
+  localStorage.removeItem("darkMode");
+  localStorage.removeItem("cbse_theme");
+  document.documentElement.classList.remove("dark", "dark-theme", "dark-mode");
+  document.body?.classList.remove("dark", "dark-theme", "dark-mode");
+
+  function stripDarkToggle() {
+    document.documentElement.classList.remove("dark", "dark-theme", "dark-mode");
+    document.body?.classList.remove("dark", "dark-theme", "dark-mode");
+    document.querySelectorAll("header button, button").forEach(btn => {
+      const t = (btn.textContent || "").trim();
+      if (t.includes("Dark Mode") || t.includes("Light Mode")) {
+        btn.remove();
+      }
+    });
+  }
+  stripDarkToggle();
+  setInterval(stripDarkToggle, 400);
+})();
