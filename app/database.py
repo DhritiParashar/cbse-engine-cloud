@@ -1,3 +1,16 @@
+# UNIFIED_NEON_ENV_BOOTSTRAP
+import os, pathlib
+try:
+    from dotenv import load_dotenv
+    load_dotenv(pathlib.Path(__file__).resolve().parents[1] / '.env', override=False)
+except Exception:
+    _ef = pathlib.Path(__file__).resolve().parents[1] / '.env'
+    if _ef.exists():
+        for _ln in _ef.read_text(encoding='utf-8', errors='ignore').splitlines():
+            if '=' in _ln and not _ln.strip().startswith('#'):
+                _k, _v = _ln.split('=', 1)
+                os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
+
 import os
 from typing import Optional
 import asyncpg
