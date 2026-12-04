@@ -97,29 +97,30 @@ async def serve_index():
 # --- ONE-SHOT NEON USER/PHONE RESET ENDPOINT ---
 @app.post("/api/admin/purge-users-2026")
 async def _admin_purge_neon_users(secret: str = ""):
-    import os
-    from sqlalchemy import create_engine, text, inspect
+    import os, asyncpg
     if secret != "GOALISB_RESET_2026":
         return {"ok": False, "error": "Invalid reset secret"}
     db_url = (os.getenv("DATABASE_URL") or "").strip()
-    if db_url.startswith("postgres://"):
+    if db_url.startswith("postgresql+asyncpg://"):
+        db_url = "postgresql://" + db_url[len("postgresql+asyncpg://"):]
+    elif db_url.startswith("postgres://"):
         db_url = "postgresql://" + db_url[len("postgres://"):]
     if not db_url:
         return {"ok": False, "error": "DATABASE_URL not set in Render environment"}
-    eng = create_engine(db_url)
-    existing = set(inspect(eng).get_table_names())
     targets = [
         "user_sessions", "otp_challenges", "password_reset_challenges",
         "mock_attempts", "student_sessions", "student_users", "ipm_users", "users"
     ]
     cleared = {}
-    with eng.begin() as conn:
+    conn = await asyncpg.connect(db_url)
+    try:
+        rows = await conn.fetch("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'")
+        existing = {r["table_name"] for r in rows}
         for tbl in targets:
             if tbl in existing:
-                cnt = conn.execute(text(f"SELECT COUNT(*) FROM {tbl}")).scalar() or 0
-                if db_url.startswith("postgresql"):
-                    conn.execute(text(f"TRUNCATE TABLE {tbl} RESTART IDENTITY CASCADE"))
-                else:
-                    conn.execute(text(f"DELETE FROM {tbl}"))
+                cnt = await conn.fetchval(f"SELECT COUNT(*) FROM {tbl}") or 0
+                await conn.execute(f"TRUNCATE TABLE {tbl} RESTART IDENTITY CASCADE")
                 cleared[tbl] = cnt
+    finally:
+        await conn.close()
     return {"ok": True, "purged": cleared}
