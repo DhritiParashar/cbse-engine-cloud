@@ -716,20 +716,52 @@
     }).catch(() => {});
   }, 60000);
 
-  document.addEventListener("DOMContentLoaded", () => {
+  function bootUnifiedAuthGuard() {
+    // Purge legacy guest/stale keys from older auth.js so Guest Mode never bypasses the Full-Frame Gate
+    localStorage.removeItem("cbse_token");
+    localStorage.removeItem("cbse_user");
+    localStorage.removeItem("goalisb_guest_mode");
+
     const user = getStoredUser();
     const token = getToken();
     if (!user || !token) {
-      openMandatoryAuthGate("signin");
+      if (!document.getElementById("goalisbMandatoryAuthGate")) {
+        openMandatoryAuthGate("signin");
+      }
     } else {
       unlockAllChaptersForTrial(user);
       renderHeaderTrialCountdown(user);
       enforceDoubtSolverPolicy(user);
+      // Sync header identity label so it never says "Guest Mode"
+      document.querySelectorAll("header span, header div").forEach(el => {
+        if (el.childNodes.length === 1 && el.textContent.trim() === "Guest Mode") {
+          el.textContent = user.full_name || user.email || "Student";
+        }
+      });
       if (user.trial_expired && (user.plan_tier || "FREE").toUpperCase() === "FREE") {
         openUpgradeWall(true);
       }
     }
-  });
+  }
+
+  // Intercept any legacy "Sign In" or "Exit" header button click to launch the Full-Frame Auth Gate
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const txt = (btn.textContent || "").trim();
+    if (txt === "Sign In" || txt === "Exit" || txt === "Logout") {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      window.goalisbLogout();
+    }
+  }, true);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootUnifiedAuthGuard);
+  } else {
+    bootUnifiedAuthGuard();
+  }
+  setInterval(bootUnifiedAuthGuard, 1000);
 })();
 
 // --- TIMED RESEND OTP (45s Cooldown + 10m Validity) & FORGOT PASSWORD CONTROLLER ---
