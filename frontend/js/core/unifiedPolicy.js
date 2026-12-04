@@ -759,7 +759,7 @@
     const btn = e.target.closest("button");
     if (!btn) return;
     const txt = (btn.textContent || "").trim();
-    if (txt.includes("Sign In") || txt.includes("Exit") || txt.includes("Logout")) {
+    if (!btn.closest("#goalisbMandatoryAuthGate") && (txt.includes("Exit") || txt.includes("Logout"))) {
       e.preventDefault();
       e.stopImmediatePropagation();
       window.goalisbLogout();
@@ -1163,7 +1163,7 @@ document.addEventListener("click", async function (e) {
   document.head.appendChild(st);
 })();
 
-// --- CLEAN GLOBAL SIGN-IN HANDLER ---
+// --- FINAL UNIFIED SIGN-IN WITH CLEAR STATUS BANNERS ---
 window.goalisbSubmitSignIn = async function (ev) {
   if (ev) { ev.preventDefault(); ev.stopPropagation(); }
   const emailEl = document.getElementById("gInEmail");
@@ -1186,7 +1186,7 @@ window.goalisbSubmitSignIn = async function (ev) {
   if (!email || !password) {
     if (banner) {
       banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-rose-50 text-rose-700 border-rose-200";
-      banner.textContent = "Click inside Email and Password fields to confirm your credentials, then click Sign In.";
+      banner.textContent = "Please enter both your registered email address and password.";
     }
     return false;
   }
@@ -1194,7 +1194,7 @@ window.goalisbSubmitSignIn = async function (ev) {
   if (btn) { btn.disabled = true; btn.textContent = "Signing in..."; }
   if (banner) {
     banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-indigo-50 text-indigo-700 border-indigo-200";
-    banner.textContent = `Authenticating Class ${student_class} workspace...`;
+    banner.textContent = `Signing into Class ${student_class} workspace...`;
   }
 
   try {
@@ -1207,18 +1207,22 @@ window.goalisbSubmitSignIn = async function (ev) {
     if (!res.ok) {
       if (banner) {
         banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-rose-50 text-rose-700 border-rose-200";
-        banner.textContent = data.detail || "Invalid email, class, or password.";
+        banner.textContent = data.detail || "Invalid email, enrolled class, or password.";
       }
       if (btn) { btn.disabled = false; btn.textContent = "Sign In to Workspace →"; }
       return false;
     }
     localStorage.setItem("goalisb_cbse_token", data.access_token);
     localStorage.setItem("goalisb_cbse_user", JSON.stringify(data.user));
+    if (banner) {
+      banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-emerald-50 text-emerald-700 border-emerald-200";
+      banner.textContent = "Authenticated! Opening your workspace...";
+    }
     location.reload();
   } catch (err) {
     if (banner) {
       banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-rose-50 text-rose-700 border-rose-200";
-      banner.textContent = "Connection error: " + err.message;
+      banner.textContent = "Network error: " + err.message;
     }
     if (btn) { btn.disabled = false; btn.textContent = "Sign In to Workspace →"; }
   }
@@ -1227,8 +1231,8 @@ window.goalisbSubmitSignIn = async function (ev) {
 
 setInterval(() => {
   const form = document.getElementById("gFormSignIn");
-  if (form && !form.dataset.boundClean) {
-    form.dataset.boundClean = "1";
+  if (form) {
+    form.noValidate = true;
     form.onsubmit = window.goalisbSubmitSignIn;
     const btn = form.querySelector("button");
     if (btn) {
@@ -1236,4 +1240,4 @@ setInterval(() => {
       btn.onclick = window.goalisbSubmitSignIn;
     }
   }
-}, 300);
+}, 250);
