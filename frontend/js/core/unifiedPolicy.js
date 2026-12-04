@@ -1045,3 +1045,26 @@ document.addEventListener("click", async function (e) {
   `;
   document.head.appendChild(style);
 })();
+
+// --- PERSISTENT HEADER SYNC (MUTATION OBSERVER) ---
+(function attachHeaderSyncObserver() {
+  function syncHeaderButtons() {
+    const user = (() => { try { return JSON.parse(localStorage.getItem("goalisb_cbse_user") || "null"); } catch { return null; } })();
+    const token = localStorage.getItem("goalisb_cbse_token") || "";
+    if (!user || !token) return;
+
+    document.querySelectorAll("header button").forEach(btn => {
+      const txt = (btn.textContent || "").replace(/\s+/g, " ").trim();
+      if (txt.includes("Sign In") && !btn.dataset.exitBound) {
+        btn.dataset.exitBound = "1";
+        btn.innerHTML = "🚪 Exit";
+        btn.className = "px-3 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 cursor-pointer whitespace-nowrap";
+        btn.title = "Log out and return to Portal Sign In / Sign Up";
+      }
+    });
+  }
+  setInterval(syncHeaderButtons, 300);
+  if (document.body) {
+    new MutationObserver(syncHeaderButtons).observe(document.body, { childList: true, subtree: true });
+  }
+})();
