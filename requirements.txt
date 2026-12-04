@@ -9,3 +9,5 @@ python-multipart==0.0.17
 bcrypt
 PyJWT
 email-validator
+sqlalchemy
+psycopg2-binary
