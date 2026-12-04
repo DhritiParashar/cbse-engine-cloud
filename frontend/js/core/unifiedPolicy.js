@@ -1085,14 +1085,12 @@ document.addEventListener("click", async function (e) {
   localStorage.removeItem("darkMode");
   localStorage.removeItem("cbse_theme");
   document.documentElement.classList.remove("dark", "dark-theme", "dark-mode");
-        const leftPanel = document.querySelector("#goalisbMandatoryAuthGate section:first-of-type");
-        if (leftPanel) { leftPanel.style.setProperty("background", "linear-gradient(135deg, #070b1e 0%, #131b42 52%, #090d24 100%)", "important"); leftPanel.style.setProperty("color", "#f8fafc", "important"); }
+        
   document.body?.classList.remove("dark", "dark-theme", "dark-mode");
 
   function stripDarkToggle() {
     document.documentElement.classList.remove("dark", "dark-theme", "dark-mode");
-        const leftPanel = document.querySelector("#goalisbMandatoryAuthGate section:first-of-type");
-        if (leftPanel) { leftPanel.style.setProperty("background", "linear-gradient(135deg, #070b1e 0%, #131b42 52%, #090d24 100%)", "important"); leftPanel.style.setProperty("color", "#f8fafc", "important"); }
+        
     document.body?.classList.remove("dark", "dark-theme", "dark-mode");
     document.querySelectorAll("header button, button").forEach(btn => {
       const t = (btn.textContent || "").trim();
@@ -1105,25 +1103,7 @@ document.addEventListener("click", async function (e) {
   setInterval(stripDarkToggle, 400);
 })();
 
-// --- HIGH-CONTRAST HEADLINE & GLASS CARDS FOR AUTH GATE ---
-(function polishAuthShowcaseContrast() {
-  const st = document.createElement("style");
-  st.textContent = `
-    #goalisbMandatoryAuthGate h1,
-    #goalisbMandatoryAuthGate section:first-of-type h1 { color: #ffffff !important; }
-    #goalisbMandatoryAuthGate section:first-of-type h3 { color: #ffffff !important; }
-    #goalisbMandatoryAuthGate section:first-of-type .text-indigo-300 { color: #a5b4fc !important; }
-    #goalisbMandatoryAuthGate section:first-of-type .rounded-2xl {
-      background: rgba(15, 23, 42, 0.82) !important;
-      border: 1px solid rgba(129, 140, 248, 0.28) !important;
-      color: #f8fafc !important;
-    }
-    #goalisbMandatoryAuthGate section:first-of-type .rounded-2xl div,
-    #goalisbMandatoryAuthGate section:first-of-type .rounded-2xl p { color: #e2e8f0 !important; }
-    #goalisbMandatoryAuthGate section:last-of-type { padding-top: 1.25rem !important; padding-bottom: 1.25rem !important; }
-  `;
-  document.head.appendChild(st);
-})();
+
 
 // --- FIT RIGHT AUTH PANEL CLEANLY ABOVE TASKBAR ---
 (function fitAuthRightPanelViewport() {
@@ -1133,6 +1113,52 @@ document.addEventListener("click", async function (e) {
     #goalisbMandatoryAuthGate section:last-of-type { padding-top: 0.75rem !important; padding-bottom: 0.75rem !important; justify-content: flex-start !important; }
     #goalisbMandatoryAuthGate section:last-of-type h2 { font-size: 1.35rem !important; margin-bottom: 0.15rem !important; }
     #goalisbMandatoryAuthGate #gFormSignIn { gap: 0.6rem !important; }
+  `;
+  document.head.appendChild(st);
+})();
+
+// --- COHESIVE LIGHT-MODE ACADEMIC SHOWCASE THEME ---
+(function applyLightAcademicShowcaseTheme() {
+  const st = document.createElement("style");
+  st.textContent = `
+    #goalisbMandatoryAuthGate {
+      background: #f8fafc !important;
+      color: #0f172a !important;
+    }
+    #goalisbMandatoryAuthGate > header {
+      background: #ffffff !important;
+      border-bottom: 1px solid #e2e8f0 !important;
+      color: #0f172a !important;
+    }
+    #goalisbMandatoryAuthGate section:first-of-type {
+      background: linear-gradient(145deg, #f8fafc 0%, #eef2ff 55%, #e0e7ff 100%) !important;
+      border-right: 1px solid #e2e8f0 !important;
+      color: #0f172a !important;
+    }
+    #goalisbMandatoryAuthGate section:first-of-type h1 {
+      color: #0f172a !important;
+    }
+    #goalisbMandatoryAuthGate section:first-of-type h3,
+    #goalisbMandatoryAuthGate section:first-of-type .text-2xl {
+      color: #1e1b4b !important;
+    }
+    #goalisbMandatoryAuthGate section:first-of-type p,
+    #goalisbMandatoryAuthGate section:first-of-type .text-slate-400,
+    #goalisbMandatoryAuthGate section:first-of-type .text-xs {
+      color: #475569 !important;
+    }
+    #goalisbMandatoryAuthGate section:first-of-type .text-indigo-300 {
+      color: #4338ca !important;
+    }
+    #goalisbMandatoryAuthGate section:first-of-type .rounded-2xl {
+      background: rgba(255, 255, 255, 0.92) !important;
+      border: 1px solid #cbd5e1 !important;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04) !important;
+    }
+    #goalisbMandatoryAuthGate section:last-of-type {
+      background: #ffffff !important;
+      color: #0f172a !important;
+    }
   `;
   document.head.appendChild(st);
 })();
