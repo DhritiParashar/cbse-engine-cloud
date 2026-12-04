@@ -261,6 +261,10 @@ async def _ensure_schema(conn):
     for ddl in [
         "ALTER TABLE institutions ADD COLUMN IF NOT EXISTS batch_size_per_class INTEGER DEFAULT 50",
         "ALTER TABLE users ALTER COLUMN institution_id DROP NOT NULL",
+        "ALTER TABLE users DROP CONSTRAINT IF EXISTS users_email_key",
+        "DROP INDEX IF EXISTS users_email_idx",
+        "DROP INDEX IF EXISTS idx_users_email",
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_class ON users (LOWER(email), COALESCE(student_class, 10))",
         "ALTER TABLE institutions ADD COLUMN IF NOT EXISTS admin_phone VARCHAR(32) DEFAULT ''",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(32) DEFAULT ''",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS student_class INTEGER DEFAULT 10",
@@ -508,8 +512,9 @@ async def init_cbse_student_reg_otp(payload: CbseRegOtpInitModel, pool: Optional
         code_clean = "DIRECT"
 
     if pool is None:
-        if clean_email in _LOCAL_USERS:
-            return {"ok": False, "already_registered": True, "email": clean_email, "detail": "Email already registered. Please sign in."}
+        local_key = f"{clean_email}::{int(payload.student_class)}"
+        if local_key in _LOCAL_USERS:
+            return {"ok": False, "already_registered": True, "email": clean_email, "detail": f"Class {payload.student_class} already registered for this email. Please sign in."}
         inst = _LOCAL_INSTS.get(code_clean)
         if not inst:
             raise HTTPException(status_code=400, detail=f"Institution code '{code_clean}' not found.")
@@ -535,7 +540,7 @@ async def init_cbse_student_reg_otp(payload: CbseRegOtpInitModel, pool: Optional
 
     async with pool.acquire() as conn:
         await _ensure_schema(conn)
-        existing = await conn.fetchval("SELECT 1 FROM users WHERE LOWER(email) = $1", clean_email)
+        existing = await conn.fetchval("SELECT 1 FROM users WHERE LOWER(email) = $1 AND COALESCE(student_class, 10) = $2", clean_email, int(payload.student_class))
         if existing:
             return {"ok": False, "already_registered": True, "email": clean_email, "detail": "This email is already registered. Please sign in."}
 
@@ -610,7 +615,7 @@ async def verify_cbse_student_reg_otp(payload: CbseRegOtpVerifyModel, pool: Opti
             "created_at": now_utc, "last_login_at": now_utc, "total_active_seconds": 0,
             "institute_verified": "DIRECT" if is_direct else "PENDING"
         }
-        _LOCAL_USERS[clean_email] = user_record
+        _LOCAL_USERS[f"{clean_email}::{int(meta['student_class'])}"] = user_record
         pub = {k: v for k, v in user_record.items() if k not in ("password_hash", "trial_expires_at", "created_at", "last_login_at")}
         pub.update(_compute_trial_meta(tier, trial_exp, 0))
         return {"status": "success", "access_token": create_access_token(pub), "user": pub}
@@ -710,23 +715,45 @@ async def login_student(payload: StudentLoginRequest, pool: Optional[asyncpg.Poo
 
     async with pool.acquire() as conn:
         await _ensure_schema(conn)
-        record = await conn.fetchrow(
-            """
-            SELECT u.user_id, u.institution_id, u.full_name, u.email, u.phone,
-                   u.password_hash, u.role, u.math_track, u.student_class,
-                   u.active_subjects, u.is_active, u.trial_expires_at,
-                   COALESCE(u.full_mocks_used, 0) AS full_mocks_used,
-                   COALESCE(u.plan_tier, 'FREE') AS plan_tier,
-                   COALESCE(u.institute_verified, 'DIRECT') AS institute_verified,
-                   COALESCE(i.institution_code, 'DIRECT') AS institution_code,
-                   COALESCE(i.name, 'Direct Learner') AS institution_name,
-                   COALESCE(i.is_active, TRUE) AS inst_is_active
-            FROM users u
-            LEFT JOIN institutions i ON u.institution_id = i.institution_id
-            WHERE LOWER(u.email) = $1
-            """,
-            clean_email
-        )
+        req_cls = int(payload.student_class) if payload.student_class in (10, 11, 12) else None
+        if req_cls:
+            record = await conn.fetchrow(
+                """
+                SELECT u.user_id, u.institution_id, u.full_name, u.email, u.phone,
+                       u.password_hash, u.role, u.math_track, u.student_class,
+                       u.active_subjects, u.is_active, u.trial_expires_at,
+                       COALESCE(u.full_mocks_used, 0) AS full_mocks_used,
+                       COALESCE(u.plan_tier, 'FREE') AS plan_tier,
+                       COALESCE(u.institute_verified, 'DIRECT') AS institute_verified,
+                       COALESCE(i.institution_code, 'DIRECT') AS institution_code,
+                       COALESCE(i.name, 'Direct Learner') AS institution_name,
+                       COALESCE(i.is_active, TRUE) AS inst_is_active
+                FROM users u
+                LEFT JOIN institutions i ON u.institution_id = i.institution_id
+                WHERE LOWER(u.email) = $1 AND COALESCE(u.student_class, 10) = $2
+                """,
+                clean_email, req_cls
+            )
+        else:
+            record = await conn.fetchrow(
+                """
+                SELECT u.user_id, u.institution_id, u.full_name, u.email, u.phone,
+                       u.password_hash, u.role, u.math_track, u.student_class,
+                       u.active_subjects, u.is_active, u.trial_expires_at,
+                       COALESCE(u.full_mocks_used, 0) AS full_mocks_used,
+                       COALESCE(u.plan_tier, 'FREE') AS plan_tier,
+                       COALESCE(u.institute_verified, 'DIRECT') AS institute_verified,
+                       COALESCE(i.institution_code, 'DIRECT') AS institution_code,
+                       COALESCE(i.name, 'Direct Learner') AS institution_name,
+                       COALESCE(i.is_active, TRUE) AS inst_is_active
+                FROM users u
+                LEFT JOIN institutions i ON u.institution_id = i.institution_id
+                WHERE LOWER(u.email) = $1
+                ORDER BY u.last_login_at DESC NULLS LAST
+                LIMIT 1
+                """,
+                clean_email
+            )
         if not record:
             raise HTTPException(status_code=404, detail="No account found for this email. Click 'New Student Sign Up' to register.")
         if not verify_password(payload.password, record["password_hash"]):
@@ -1031,7 +1058,7 @@ async def redeem_pro_voucher(payload: VoucherUpgradeRequest, current_user: dict 
     else:
         async with pool.acquire() as conn:
             await _ensure_schema(conn)
-            await conn.execute("UPDATE users SET plan_tier = 'PRO' WHERE user_id::text = $1 OR LOWER(email) = $2", uid, email)
+            await conn.execute("UPDATE users SET plan_tier = 'PRO' WHERE user_id::text = $1", uid, email)
 
     updated_user = dict(current_user)
     updated_user["plan_tier"] = "PRO"
@@ -1059,7 +1086,7 @@ async def verify_upi_upgrade(payload: UpiUpgradeRequest, current_user: dict = De
     else:
         async with pool.acquire() as conn:
             await _ensure_schema(conn)
-            await conn.execute("UPDATE users SET plan_tier = 'PRO' WHERE user_id::text = $1 OR LOWER(email) = $2", uid, email)
+            await conn.execute("UPDATE users SET plan_tier = 'PRO' WHERE user_id::text = $1", uid, email)
 
     updated_user = dict(current_user)
     updated_user["plan_tier"] = "PRO"

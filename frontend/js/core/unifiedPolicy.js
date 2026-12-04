@@ -107,6 +107,9 @@
       return;
     }
     badge.classList.remove("hidden");
+    const headerRow = badge.parentElement;
+    if (headerRow) { headerRow.classList.add("flex-nowrap", "whitespace-nowrap", "gap-1.5"); }
+    document.querySelectorAll("header select").forEach(sel => { if ((sel.textContent || "").includes("Pro Learner") || (sel.textContent || "").includes("Free")) sel.closest("div")?.classList.add("hidden"); });
 
     const tier = (user.plan_tier || "FREE").toUpperCase();
     if (tier !== "FREE") {
@@ -486,6 +489,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             email: document.getElementById("gInEmail").value,
+            student_class: parseInt(document.getElementById("gInClass")?.value || "12", 10),
             password: document.getElementById("gInPass").value
           })
         });
@@ -996,3 +1000,16 @@ document.addEventListener("click", async function (e) {
     }
   }
 }, true);
+
+// --- SINGLE-LINE COMPACT HEADER ENFORCEMENT ---
+(function enforceSingleLineHeader() {
+  const style = document.createElement("style");
+  style.textContent = `
+    header, header > div { flex-wrap: nowrap !important; }
+    header button, header select, header span, #goalisbTrialCountdownBadge { white-space: nowrap !important; }
+    #goalisbTrialCountdownBadge { padding: 4px 10px !important; font-size: 11px !important; }
+    header .text-xs { font-size: 11px !important; }
+    header button, header select { padding-top: 4px !important; padding-bottom: 4px !important; }
+  `;
+  document.head.appendChild(style);
+})();
