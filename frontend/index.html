@@ -5426,5 +5426,44 @@ window.downloadDiagnosticMarksheet = function() {
 </script>
 
   <script src="js/core/unifiedPolicy.js?v=1796364876"></script>
+<!-- PRO_AND_EXIT_HEADER_LOCK -->
+<style>
+  body.goalisb-pro-or-inst #headerUpgradeBtn,
+  body.goalisb-pro-or-inst #logoutBtn {
+    display: none !important;
+  }
+</style>
+<script>
+  (function () {
+    function syncCleanHeader() {
+      var header = document.querySelector("header");
+      if (!header) return;
+      var u = null;
+      try { u = JSON.parse(localStorage.getItem("goalisb_cbse_user") || "null"); } catch (e) {}
+      var hText = header.textContent || "";
+      var instCode = (u && (u.school_code || u.institution_code) || "").trim();
+      var isInst = Boolean(instCode && instCode.toUpperCase() !== "NONE" && instCode.toUpperCase() !== "DIRECT");
+      var isPro = Boolean(hText.indexOf("PRO Active") !== -1 || (u && (u.plan_tier === "PRO" || u.plan_tier === "pro" || u.is_pro)));
+
+      if (isPro || isInst) {
+        document.body.classList.add("goalisb-pro-or-inst");
+        var upg = document.getElementById("headerUpgradeBtn");
+        if (upg) upg.remove();
+        var legacyLogout = document.getElementById("logoutBtn");
+        if (legacyLogout) legacyLogout.remove();
+      } else {
+        document.body.classList.remove("goalisb-pro-or-inst");
+      }
+
+      var exits = Array.prototype.slice.call(header.querySelectorAll("button, a"))
+        .filter(function (el) { return (el.textContent || "").trim() === "Exit"; });
+      if (exits.length > 1) {
+        exits.slice(1).forEach(function (dup) { dup.remove(); });
+      }
+    }
+    syncCleanHeader();
+    setInterval(syncCleanHeader, 200);
+  })();
+</script>
 </body>
 </html>
