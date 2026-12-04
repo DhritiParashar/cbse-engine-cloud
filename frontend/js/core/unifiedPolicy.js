@@ -749,7 +749,7 @@
     const btn = e.target.closest("button");
     if (!btn) return;
     const txt = (btn.textContent || "").trim();
-    if (txt === "Sign In" || txt === "Exit" || txt === "Logout") {
+    if (txt.includes("Sign In") || txt.includes("Exit") || txt.includes("Logout")) {
       e.preventDefault();
       e.stopImmediatePropagation();
       window.goalisbLogout();
