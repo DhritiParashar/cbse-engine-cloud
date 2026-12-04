@@ -1358,7 +1358,7 @@ window.goalisbApplyEnrolledClass = function (clsNum) {
       });
     }
 
-    // Keep only ONE Exit button (prefer the rose Exit button, remove duplicate white Exit pill)
+    // Keep only ONE Exit button (remove duplicate white Exit pill)
     const exitBtns = Array.from(header.querySelectorAll("button, a"))
       .filter(el => (el.textContent || "").trim() === "Exit");
     if (exitBtns.length > 1) {
