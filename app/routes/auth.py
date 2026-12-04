@@ -506,7 +506,7 @@ async def init_cbse_student_reg_otp(payload: CbseRegOtpInitModel, pool: Optional
         raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
 
     clean_email = payload.email.strip().lower()
-    _raw_ph = getattr(req, "phone", None) or getattr(req, "mobile", None) or ""
+    _obj = locals().get("req") or locals().get("payload") or locals().get("body") or locals().get("data"); _raw_ph = (getattr(_obj, "phone", None) or getattr(_obj, "mobile", None) or (_obj.get("phone") if isinstance(_obj, dict) else None) or "")
     _digits_ph = "".join(c for c in str(_raw_ph) if c.isdigit())
     if len(_digits_ph) >= 8:
         _tail10 = _digits_ph[-10:]
@@ -606,7 +606,7 @@ async def init_cbse_student_reg_otp(payload: CbseRegOtpInitModel, pool: Optional
 @router.post("/student/register-otp/verify", status_code=201)
 async def verify_cbse_student_reg_otp(payload: CbseRegOtpVerifyModel, pool: Optional[asyncpg.Pool] = Depends(get_db_pool)):
     clean_email = payload.email.strip().lower()
-    _raw_ph = getattr(req, "phone", None) or getattr(req, "mobile", None) or ""
+    _obj = locals().get("req") or locals().get("payload") or locals().get("body") or locals().get("data"); _raw_ph = (getattr(_obj, "phone", None) or getattr(_obj, "mobile", None) or (_obj.get("phone") if isinstance(_obj, dict) else None) or "")
     _digits_ph = "".join(c for c in str(_raw_ph) if c.isdigit())
     if len(_digits_ph) >= 8:
         _tail10 = _digits_ph[-10:]
@@ -706,7 +706,7 @@ async def verify_cbse_student_reg_otp(payload: CbseRegOtpVerifyModel, pool: Opti
 @router.post("/student/login")
 async def login_student(payload: StudentLoginRequest, pool: Optional[asyncpg.Pool] = Depends(get_db_pool)):
     clean_email = payload.email.strip().lower()
-    _raw_ph = getattr(req, "phone", None) or getattr(req, "mobile", None) or ""
+    _obj = locals().get("req") or locals().get("payload") or locals().get("body") or locals().get("data"); _raw_ph = (getattr(_obj, "phone", None) or getattr(_obj, "mobile", None) or (_obj.get("phone") if isinstance(_obj, dict) else None) or "")
     _digits_ph = "".join(c for c in str(_raw_ph) if c.isdigit())
     if len(_digits_ph) >= 8:
         _tail10 = _digits_ph[-10:]
@@ -1004,7 +1004,7 @@ async def resend_timed_otp(payload: CbseResendOtpModel, pool: Optional[asyncpg.P
 @router.post("/forgot-password/init")
 async def init_forgot_password(payload: OtpRequestModel, pool: Optional[asyncpg.Pool] = Depends(get_db_pool)):
     clean_email = payload.email.strip().lower()
-    _raw_ph = getattr(req, "phone", None) or getattr(req, "mobile", None) or ""
+    _obj = locals().get("req") or locals().get("payload") or locals().get("body") or locals().get("data"); _raw_ph = (getattr(_obj, "phone", None) or getattr(_obj, "mobile", None) or (_obj.get("phone") if isinstance(_obj, dict) else None) or "")
     _digits_ph = "".join(c for c in str(_raw_ph) if c.isdigit())
     if len(_digits_ph) >= 8:
         _tail10 = _digits_ph[-10:]
@@ -1061,7 +1061,7 @@ async def complete_forgot_password(payload: OtpResetModel, pool: Optional[asyncp
     if len(payload.new_password.strip()) < 6:
         raise HTTPException(status_code=400, detail="New password must be at least 6 characters.")
     clean_email = payload.email.strip().lower()
-    _raw_ph = getattr(req, "phone", None) or getattr(req, "mobile", None) or ""
+    _obj = locals().get("req") or locals().get("payload") or locals().get("body") or locals().get("data"); _raw_ph = (getattr(_obj, "phone", None) or getattr(_obj, "mobile", None) or (_obj.get("phone") if isinstance(_obj, dict) else None) or "")
     _digits_ph = "".join(c for c in str(_raw_ph) if c.isdigit())
     if len(_digits_ph) >= 8:
         _tail10 = _digits_ph[-10:]
