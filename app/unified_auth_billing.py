@@ -15,6 +15,8 @@ if _ef.exists():
             os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
 
 RAW_DB_URL = (os.environ.get("DATABASE_URL") or "").strip().replace("postgres://", "postgresql://", 1)
+if RAW_DB_URL.startswith("postgresql://"):
+    RAW_DB_URL = RAW_DB_URL.replace("postgresql://", "postgresql+psycopg://", 1)
 if not RAW_DB_URL:
     raise RuntimeError("DATABASE_URL missing for unified_auth_billing")
 
