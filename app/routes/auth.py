@@ -506,6 +506,20 @@ async def init_cbse_student_reg_otp(payload: CbseRegOtpInitModel, pool: Optional
         raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
 
     clean_email = payload.email.strip().lower()
+    _raw_ph = getattr(req, "phone", None) or getattr(req, "mobile", None) or ""
+    _digits_ph = "".join(c for c in str(_raw_ph) if c.isdigit())
+    if len(_digits_ph) >= 8:
+        _tail10 = _digits_ph[-10:]
+        _ph_owner = await conn.fetchrow(
+            "SELECT email FROM users WHERE RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '\\D', '', 'g'), 10) = $1 AND LOWER(email) <> LOWER($2) LIMIT 1",
+            _tail10,
+            clean_email,
+        )
+        if _ph_owner:
+            raise HTTPException(
+                status_code=400,
+                detail="This mobile number is already registered with another email account. Please sign in with that email or enter a different phone number."
+            )
     clean_phone = payload.phone.strip()
     code_clean = (payload.institution_code or "DIRECT").strip().upper()
     is_direct = code_clean in ("", "DIRECT", "NONE")
@@ -592,6 +606,20 @@ async def init_cbse_student_reg_otp(payload: CbseRegOtpInitModel, pool: Optional
 @router.post("/student/register-otp/verify", status_code=201)
 async def verify_cbse_student_reg_otp(payload: CbseRegOtpVerifyModel, pool: Optional[asyncpg.Pool] = Depends(get_db_pool)):
     clean_email = payload.email.strip().lower()
+    _raw_ph = getattr(req, "phone", None) or getattr(req, "mobile", None) or ""
+    _digits_ph = "".join(c for c in str(_raw_ph) if c.isdigit())
+    if len(_digits_ph) >= 8:
+        _tail10 = _digits_ph[-10:]
+        _ph_owner = await conn.fetchrow(
+            "SELECT email FROM users WHERE RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '\\D', '', 'g'), 10) = $1 AND LOWER(email) <> LOWER($2) LIMIT 1",
+            _tail10,
+            clean_email,
+        )
+        if _ph_owner:
+            raise HTTPException(
+                status_code=400,
+                detail="This mobile number is already registered with another email account. Please sign in with that email or enter a different phone number."
+            )
     now_utc = datetime.utcnow()
     trial_exp = now_utc + timedelta(days=7)
 
@@ -678,6 +706,20 @@ async def verify_cbse_student_reg_otp(payload: CbseRegOtpVerifyModel, pool: Opti
 @router.post("/student/login")
 async def login_student(payload: StudentLoginRequest, pool: Optional[asyncpg.Pool] = Depends(get_db_pool)):
     clean_email = payload.email.strip().lower()
+    _raw_ph = getattr(req, "phone", None) or getattr(req, "mobile", None) or ""
+    _digits_ph = "".join(c for c in str(_raw_ph) if c.isdigit())
+    if len(_digits_ph) >= 8:
+        _tail10 = _digits_ph[-10:]
+        _ph_owner = await conn.fetchrow(
+            "SELECT email FROM users WHERE RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '\\D', '', 'g'), 10) = $1 AND LOWER(email) <> LOWER($2) LIMIT 1",
+            _tail10,
+            clean_email,
+        )
+        if _ph_owner:
+            raise HTTPException(
+                status_code=400,
+                detail="This mobile number is already registered with another email account. Please sign in with that email or enter a different phone number."
+            )
     now_utc = datetime.utcnow()
 
     if pool is None:
@@ -962,6 +1004,20 @@ async def resend_timed_otp(payload: CbseResendOtpModel, pool: Optional[asyncpg.P
 @router.post("/forgot-password/init")
 async def init_forgot_password(payload: OtpRequestModel, pool: Optional[asyncpg.Pool] = Depends(get_db_pool)):
     clean_email = payload.email.strip().lower()
+    _raw_ph = getattr(req, "phone", None) or getattr(req, "mobile", None) or ""
+    _digits_ph = "".join(c for c in str(_raw_ph) if c.isdigit())
+    if len(_digits_ph) >= 8:
+        _tail10 = _digits_ph[-10:]
+        _ph_owner = await conn.fetchrow(
+            "SELECT email FROM users WHERE RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '\\D', '', 'g'), 10) = $1 AND LOWER(email) <> LOWER($2) LIMIT 1",
+            _tail10,
+            clean_email,
+        )
+        if _ph_owner:
+            raise HTTPException(
+                status_code=400,
+                detail="This mobile number is already registered with another email account. Please sign in with that email or enter a different phone number."
+            )
     otp_code = f"{secrets.randbelow(900000) + 100000}"
     expires_at = datetime.utcnow() + timedelta(seconds=OTP_VALIDITY_SECONDS)
 
@@ -1005,6 +1061,20 @@ async def complete_forgot_password(payload: OtpResetModel, pool: Optional[asyncp
     if len(payload.new_password.strip()) < 6:
         raise HTTPException(status_code=400, detail="New password must be at least 6 characters.")
     clean_email = payload.email.strip().lower()
+    _raw_ph = getattr(req, "phone", None) or getattr(req, "mobile", None) or ""
+    _digits_ph = "".join(c for c in str(_raw_ph) if c.isdigit())
+    if len(_digits_ph) >= 8:
+        _tail10 = _digits_ph[-10:]
+        _ph_owner = await conn.fetchrow(
+            "SELECT email FROM users WHERE RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '\\D', '', 'g'), 10) = $1 AND LOWER(email) <> LOWER($2) LIMIT 1",
+            _tail10,
+            clean_email,
+        )
+        if _ph_owner:
+            raise HTTPException(
+                status_code=400,
+                detail="This mobile number is already registered with another email account. Please sign in with that email or enter a different phone number."
+            )
     new_hash = hash_password(payload.new_password.strip())
     now_utc = datetime.utcnow()
 
