@@ -5429,7 +5429,7 @@ window.downloadDiagnosticMarksheet = function() {
 <!-- PRO_AND_EXIT_HEADER_LOCK -->
 <style>
   body.goalisb-pro-or-inst #headerUpgradeBtn,
-  body.goalisb-pro-or-inst #logoutBtn {
+  #logoutBtn {
     display: none !important;
   }
 </style>
@@ -5449,11 +5449,12 @@ window.downloadDiagnosticMarksheet = function() {
         document.body.classList.add("goalisb-pro-or-inst");
         var upg = document.getElementById("headerUpgradeBtn");
         if (upg) upg.remove();
-        var legacyLogout = document.getElementById("logoutBtn");
-        if (legacyLogout) legacyLogout.remove();
       } else {
         document.body.classList.remove("goalisb-pro-or-inst");
       }
+
+      var legacyLogout = document.getElementById("logoutBtn");
+      if (legacyLogout) legacyLogout.remove();
 
       var exits = Array.prototype.slice.call(header.querySelectorAll("button, a"))
         .filter(function (el) { return (el.textContent || "").trim() === "Exit"; });
