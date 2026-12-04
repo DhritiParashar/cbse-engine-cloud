@@ -1124,3 +1124,15 @@ document.addEventListener("click", async function (e) {
   `;
   document.head.appendChild(st);
 })();
+
+// --- FIT RIGHT AUTH PANEL CLEANLY ABOVE TASKBAR ---
+(function fitAuthRightPanelViewport() {
+  const st = document.createElement("style");
+  st.textContent = `
+    #goalisbMandatoryAuthGate > header { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; }
+    #goalisbMandatoryAuthGate section:last-of-type { padding-top: 0.75rem !important; padding-bottom: 0.75rem !important; justify-content: flex-start !important; }
+    #goalisbMandatoryAuthGate section:last-of-type h2 { font-size: 1.35rem !important; margin-bottom: 0.15rem !important; }
+    #goalisbMandatoryAuthGate #gFormSignIn { gap: 0.6rem !important; }
+  `;
+  document.head.appendChild(st);
+})();
