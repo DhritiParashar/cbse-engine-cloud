@@ -1003,7 +1003,8 @@ document.addEventListener("click", async function (e) {
         return;
       }
       if (data.access_token) localStorage.setItem("goalisb_cbse_token", data.access_token);
-      if (data.user) localStorage.setItem("goalisb_cbse_user", JSON.stringify(data.user));
+      if (data.user) ["goalisb_cbse_user", "cbse_user", "goalisb_user", "auth_user", "user"].forEach(k => localStorage.setItem(k, JSON.stringify(data.user)));
+    ["goalisb_cbse_token", "cbse_token", "goalisb_token", "auth_token", "token"].forEach(k => localStorage.setItem(k, data.access_token));
       alert(data.message || "PRO Plan Activated!");
       location.reload();
     } catch (err) {
@@ -1034,7 +1035,8 @@ document.addEventListener("click", async function (e) {
         return;
       }
       if (data.access_token) localStorage.setItem("goalisb_cbse_token", data.access_token);
-      if (data.user) localStorage.setItem("goalisb_cbse_user", JSON.stringify(data.user));
+      if (data.user) ["goalisb_cbse_user", "cbse_user", "goalisb_user", "auth_user", "user"].forEach(k => localStorage.setItem(k, JSON.stringify(data.user)));
+    ["goalisb_cbse_token", "cbse_token", "goalisb_token", "auth_token", "token"].forEach(k => localStorage.setItem(k, data.access_token));
       alert(data.message || "PRO Plan Activated!");
       location.reload();
     } catch (err) {
@@ -1215,7 +1217,8 @@ window.goalisbSubmitSignIn = async function (ev) {
       return false;
     }
     localStorage.setItem("goalisb_cbse_token", data.access_token);
-    localStorage.setItem("goalisb_cbse_user", JSON.stringify(data.user));
+    ["goalisb_cbse_user", "cbse_user", "goalisb_user", "auth_user", "user"].forEach(k => localStorage.setItem(k, JSON.stringify(data.user)));
+    ["goalisb_cbse_token", "cbse_token", "goalisb_token", "auth_token", "token"].forEach(k => localStorage.setItem(k, data.access_token));
     if (banner) {
       banner.className = "p-3 rounded-xl text-xs font-semibold border mb-2 bg-emerald-50 text-emerald-700 border-emerald-200";
       banner.textContent = "Authenticated! Opening your workspace...";
@@ -1288,7 +1291,15 @@ window.goalisbApplyEnrolledClass = function (clsNum) {
         if (txt !== targetLabel) el.textContent = targetLabel;
         el.style.pointerEvents = "none";
       }
-      if ((isPro || isInstitutional) && txt === "Upgrade") {
+      if (!isInstitutional) {
+      document.querySelectorAll("header button, header span, header div").forEach(el => {
+        const t = (el.textContent || "").trim();
+        if (t.includes("DPS-RKP") || t.startsWith("🏫 Institutional:")) {
+          el.style.setProperty("display", "none", "important");
+        }
+      });
+    }
+        if ((isPro || isInstitutional) && txt === "Upgrade") {
         el.style.setProperty("display", "none", "important");
       }
     });
