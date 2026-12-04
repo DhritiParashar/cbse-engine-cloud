@@ -1270,9 +1270,9 @@ window.goalisbApplyEnrolledClass = function (clsNum) {
   }
 };
 
-// --- UNIFIED INSTITUTIONAL / TRIAL / PRO HEADER & SINGLE UPGRADE MODAL ---
-(function enforceCoherentPlanAndUpgradeUI() {
-  function syncPlanHeaderAndButtons() {
+// --- STABLE NON-FLICKERING INSTITUTIONAL / PRO HEADER & UPGRADE GUARD ---
+(function enforceStableHeaderAndUpgrade() {
+  function applyHeaderState() {
     let u = null;
     try { u = JSON.parse(localStorage.getItem("goalisb_cbse_user") || "null"); } catch {}
     if (!u) return;
@@ -1281,19 +1281,18 @@ window.goalisbApplyEnrolledClass = function (clsNum) {
     const isPro = Boolean(u.plan_tier === "pro" || u.is_pro);
     const isInstitutional = Boolean(instCode && instCode.toUpperCase() !== "NONE" && instCode.toUpperCase() !== "DIRECT");
 
-    // 1. Clarify Institutional vs PRO vs Free Trial badge & hide Upgrade when already covered
     document.querySelectorAll("header button, header span, header div").forEach(el => {
       const txt = (el.textContent || "").trim();
-      if (isInstitutional && txt === instCode) {
-        el.textContent = "🏫 Institutional: " + instCode + " (Active)";
-        el.title = "Full access sponsored via " + instCode;
+      if (isInstitutional && (txt === instCode || txt === "🏫 " + instCode)) {
+        const targetLabel = "🏫 Institutional: " + instCode + " (Active)";
+        if (txt !== targetLabel) el.textContent = targetLabel;
+        el.style.pointerEvents = "none";
       }
       if ((isPro || isInstitutional) && txt === "Upgrade") {
-        el.style.display = "none";
+        el.style.setProperty("display", "none", "important");
       }
     });
 
-    // 2. Remove legacy "Upgrade to GOALisB PRO" modal (with old Logout / New Sign Up link) if triggered
     document.querySelectorAll("h2, h3").forEach(h => {
       if ((h.textContent || "").trim() === "Upgrade to GOALisB PRO") {
         const legacyOverlay = h.closest("div.fixed");
@@ -1302,11 +1301,9 @@ window.goalisbApplyEnrolledClass = function (clsNum) {
     });
   }
 
-  // Route header Upgrade button click to the unified ₹499 UPI + Voucher modal
   document.addEventListener("click", function (e) {
     const btn = e.target.closest("button");
-    if (!btn) return;
-    if ((btn.textContent || "").trim() === "Upgrade" && btn.closest("header")) {
+    if (btn && btn.closest("header") && (btn.textContent || "").trim() === "Upgrade") {
       if (typeof window.openUnifiedUpgradeModal === "function") {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -1315,6 +1312,7 @@ window.goalisbApplyEnrolledClass = function (clsNum) {
     }
   }, true);
 
-  syncPlanHeaderAndButtons();
-  setInterval(syncPlanHeaderAndButtons, 350);
+  applyHeaderState();
+  const obs = new MutationObserver(applyHeaderState);
+  if (document.body) obs.observe(document.body, { childList: true, subtree: true, characterData: true });
 })();
