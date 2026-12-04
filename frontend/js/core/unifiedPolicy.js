@@ -1269,3 +1269,52 @@ window.goalisbApplyEnrolledClass = function (clsNum) {
     clsSelect.dispatchEvent(new Event("change", { bubbles: true }));
   }
 };
+
+// --- UNIFIED INSTITUTIONAL / TRIAL / PRO HEADER & SINGLE UPGRADE MODAL ---
+(function enforceCoherentPlanAndUpgradeUI() {
+  function syncPlanHeaderAndButtons() {
+    let u = null;
+    try { u = JSON.parse(localStorage.getItem("goalisb_cbse_user") || "null"); } catch {}
+    if (!u) return;
+
+    const instCode = (u.school_code || u.institution_code || "").trim();
+    const isPro = Boolean(u.plan_tier === "pro" || u.is_pro);
+    const isInstitutional = Boolean(instCode && instCode.toUpperCase() !== "NONE" && instCode.toUpperCase() !== "DIRECT");
+
+    // 1. Clarify Institutional vs PRO vs Free Trial badge & hide Upgrade when already covered
+    document.querySelectorAll("header button, header span, header div").forEach(el => {
+      const txt = (el.textContent || "").trim();
+      if (isInstitutional && txt === instCode) {
+        el.textContent = "🏫 Institutional: " + instCode + " (Active)";
+        el.title = "Full access sponsored via " + instCode;
+      }
+      if ((isPro || isInstitutional) && txt === "Upgrade") {
+        el.style.display = "none";
+      }
+    });
+
+    // 2. Remove legacy "Upgrade to GOALisB PRO" modal (with old Logout / New Sign Up link) if triggered
+    document.querySelectorAll("h2, h3").forEach(h => {
+      if ((h.textContent || "").trim() === "Upgrade to GOALisB PRO") {
+        const legacyOverlay = h.closest("div.fixed");
+        if (legacyOverlay) legacyOverlay.remove();
+      }
+    });
+  }
+
+  // Route header Upgrade button click to the unified ₹499 UPI + Voucher modal
+  document.addEventListener("click", function (e) {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    if ((btn.textContent || "").trim() === "Upgrade" && btn.closest("header")) {
+      if (typeof window.openUnifiedUpgradeModal === "function") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        window.openUnifiedUpgradeModal();
+      }
+    }
+  }, true);
+
+  syncPlanHeaderAndButtons();
+  setInterval(syncPlanHeaderAndButtons, 350);
+})();
