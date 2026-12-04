@@ -92,3 +92,34 @@ FRONTEND_FILE = Path(__file__).resolve().parent.parent / "frontend" / "index.htm
 @app.get("/")
 async def serve_index():
     return FileResponse(FRONTEND_FILE)
+
+
+# --- ONE-SHOT NEON USER/PHONE RESET ENDPOINT ---
+@app.post("/api/admin/purge-users-2026")
+async def _admin_purge_neon_users(secret: str = ""):
+    import os
+    from sqlalchemy import create_engine, text, inspect
+    if secret != "GOALISB_RESET_2026":
+        return {"ok": False, "error": "Invalid reset secret"}
+    db_url = (os.getenv("DATABASE_URL") or "").strip()
+    if db_url.startswith("postgres://"):
+        db_url = "postgresql://" + db_url[len("postgres://"):]
+    if not db_url:
+        return {"ok": False, "error": "DATABASE_URL not set in Render environment"}
+    eng = create_engine(db_url)
+    existing = set(inspect(eng).get_table_names())
+    targets = [
+        "user_sessions", "otp_challenges", "password_reset_challenges",
+        "mock_attempts", "student_sessions", "student_users", "ipm_users", "users"
+    ]
+    cleared = {}
+    with eng.begin() as conn:
+        for tbl in targets:
+            if tbl in existing:
+                cnt = conn.execute(text(f"SELECT COUNT(*) FROM {tbl}")).scalar() or 0
+                if db_url.startswith("postgresql"):
+                    conn.execute(text(f"TRUNCATE TABLE {tbl} RESTART IDENTITY CASCADE"))
+                else:
+                    conn.execute(text(f"DELETE FROM {tbl}"))
+                cleared[tbl] = cnt
+    return {"ok": True, "purged": cleared}
