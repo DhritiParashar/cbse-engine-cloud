@@ -1059,7 +1059,7 @@ async def redeem_pro_voucher(payload: VoucherUpgradeRequest, current_user: dict 
     else:
         async with pool.acquire() as conn:
             await _ensure_schema(conn)
-            await conn.execute("UPDATE users SET plan_tier = 'PRO' WHERE user_id::text = $1", uid, email)
+            await conn.execute("UPDATE users SET plan_tier = 'PRO' WHERE user_id::text = $1 OR LOWER(email) = LOWER($2)", str(uid or ""), str(email or ""))
 
     updated_user = dict(current_user)
     updated_user["plan_tier"] = "PRO"
@@ -1087,7 +1087,7 @@ async def verify_upi_upgrade(payload: UpiUpgradeRequest, current_user: dict = De
     else:
         async with pool.acquire() as conn:
             await _ensure_schema(conn)
-            await conn.execute("UPDATE users SET plan_tier = 'PRO' WHERE user_id::text = $1", uid, email)
+            await conn.execute("UPDATE users SET plan_tier = 'PRO' WHERE user_id::text = $1 OR LOWER(email) = LOWER($2)", str(uid or ""), str(email or ""))
 
     updated_user = dict(current_user)
     updated_user["plan_tier"] = "PRO"
