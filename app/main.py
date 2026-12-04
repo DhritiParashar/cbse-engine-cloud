@@ -66,6 +66,8 @@ async def _global_json_exception_handler(request, exc):
     )
 
 # Register API Routers
+from app.unified_auth_billing import unified_auth_billing_router
+app.include_router(unified_auth_billing_router)
 app.include_router(auth_router)
 app.include_router(curriculum_router)
 app.include_router(mock_test_router)
